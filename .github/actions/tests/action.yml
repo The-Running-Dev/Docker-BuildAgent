@@ -28,7 +28,7 @@ runs:
 
     # Generate and display coverage report inline
     - name: Generate Coverage Report
-      uses: danielpalme/ReportGenerator-GitHub-Action@861674232075b2c6bd1405a04c4bb9b150653e81 # 5.5.12
+      uses: danielpalme/ReportGenerator-GitHub-Action@70c37c4d588cff5bf9cf190830c6f01dfcfb884b # 5.6.1
       with:
         reports: './test-results/**/coverage.cobertura.xml'
         targetdir: './coverage-report'
