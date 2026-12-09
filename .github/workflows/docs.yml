@@ -126,9 +126,11 @@ jobs:
           corepack enable
           corepack prepare pnpm@10.16.0 --activate
 
-      # Build documentation directly from the docs-template workspace
+      # Build documentation from the docs-template workspace. The template's own configuration
+      # publishes its sample site, so documentation/docusaurus.config.ts replaces it first.
       - name: Build Documentation Site
         run: |
+          cp documentation/docusaurus.config.ts docs-template/docusaurus.config.ts
           pnpm --dir docs-template install --frozen-lockfile
           pnpm --dir docs-template build
 
