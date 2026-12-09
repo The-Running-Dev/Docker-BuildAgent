@@ -106,7 +106,7 @@ The repository is also a GitHub Action. Used at a release tag, it installs the g
 
 ```yaml
       - name: Docker CI
-        uses: The-Running-Dev/Docker-BuildAgent@v2.0.0
+        uses: The-Running-Dev/Docker-BuildAgent@v2.4.0
         with:
           type: docker
           args: --image-tag my-app
