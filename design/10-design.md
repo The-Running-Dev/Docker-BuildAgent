@@ -161,7 +161,7 @@ Launchers ········► Image            (by published version, not by cod
 
 A push to `main` is not a release: it moves `latest` only, and writes no version to any sink (2026-09-20 decision).
 
-The Release and Release-from-Tag workflows run the steps below through one entry point, `forge/Publish` (2026-10-06 decision on the release entry point).
+The Release workflow, dispatched by hand or started by a pushed `v*` tag, runs the steps below through one entry point, `forge/Publish` (2026-10-06 decision on the release entry point; one workflow for both triggers, 2026-12-09 decision).
 
 Steps 1–5 write nothing. The first write is step 6.
 

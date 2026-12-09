@@ -9,8 +9,8 @@ using System.Net.Http;
 using Release;
 using Surface;
 
-// The release entry point (design/10-design.md, control flow 2). The Release and Release-from-Tag
-// workflows run it; it publishes nothing outside CI (I14).
+// The release entry point (design/10-design.md, control flow 2). The Release workflow (a manual run
+// or a pushed v* tag) runs it; it publishes nothing outside CI (I14).
 //
 // Usage: Publish (--tag v<version> | --core <MAJOR.MINOR.PATCH> [--label <label>])
 //                [--repository owner/repo] [--image registry/name] [--root dir] [--work dir]

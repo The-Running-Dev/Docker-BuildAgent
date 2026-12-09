@@ -2,7 +2,7 @@
 
 <#
 .SYNOPSIS
-    Sets up everything the Release and Release-from-Tag workflows need to publish, and can start a release.
+    Sets up everything the Release workflow needs to publish, and can start a release.
 
 .DESCRIPTION
     Idempotent: every step checks the current state first and changes only what differs, so the script
@@ -15,9 +15,9 @@
       - the environment secret PSGALLERY_API_KEY, when -PSGalleryApiKey is given
 
     It checks that REGISTRY_TOKEN exists and that main's publish-release action uses NuGet Trusted
-    Publishing. nuget.org has no API for trusted publishing policies, so the two policies (one per release
-    workflow file) are printed for you to add; -OpenBrowser opens the pages where they and the PowerShell
-    Gallery key are created.
+    Publishing. nuget.org has no API for trusted publishing policies, so the one policy (for release.yml,
+    which takes both a manual run and a pushed v* tag) is printed for you to add; -OpenBrowser opens the
+    pages where it and the PowerShell Gallery key are created.
 
     With -StartRelease it dispatches the Release workflow on main, after every check it can make passed.
 
@@ -82,7 +82,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $environmentName = 'release'
-$workflowFiles = @('release.yml', 'release-tag.yml')
+$workflowFile = 'release.yml'
 $deploymentPolicies = @(
     @{ name = 'main'; type = 'branch' },
     @{ name = 'v*'; type = 'tag' }
@@ -258,12 +258,11 @@ if ($actionText -match 'NuGet/login@') {
 $policyOwner = if ($NuGetUser) { $NuGetUser } elseif ($storedNuGetUser) { $storedNuGetUser } else { '<your nuget.org profile name>' }
 $repositoryOwner, $repositoryName = $Repository.Split('/')
 Write-Host ''
-Write-Host "nuget.org trusted publishing policies ($nuGetPolicyUrl) - add one per workflow file:" -ForegroundColor Cyan
-foreach ($file in $workflowFiles) {
-    Write-Host "  Policy owner: $policyOwner   Repository owner: $repositoryOwner   Repository: $repositoryName   Workflow file: $file   Environment: $environmentName"
-}
+Write-Host "nuget.org trusted publishing policy ($nuGetPolicyUrl):" -ForegroundColor Cyan
+Write-Host "  Policy owner: $policyOwner   Repository owner: $repositoryOwner   Repository: $repositoryName   Workflow file: $workflowFile   Environment: $environmentName"
 Write-Host '  This script cannot see nuget.org policies; a missing one fails the run at "Log in to NuGet".'
-Add-Result 'nuget.org policies' 'MANUAL' "$($workflowFiles -join ', ') with environment $environmentName"
+Write-Host '  A policy for release-tag.yml, which no longer exists, can be deleted.'
+Add-Result 'nuget.org policy' 'MANUAL' "$workflowFile with environment $environmentName"
 
 if ($OpenBrowser) {
     Start-Process $nuGetPolicyUrl

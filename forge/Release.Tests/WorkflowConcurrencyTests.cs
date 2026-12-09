@@ -21,7 +21,6 @@ public sealed class WorkflowConcurrencyTests
     {
         "build.yml",
         "release.yml",
-        "release-tag.yml",
     };
 
     private static string RepoRoot()
