@@ -2,58 +2,51 @@
 
 <#
     .SYNOPSIS
-    Generates the CHANGELOG.md from git commit history using the Docker-BuildAgent.
-    
+    Regenerates the documentation site's changelog page from the Git history.
+
     .DESCRIPTION
-    This script runs the Forge build target with --change-log-source 'all' to generate
-    a comprehensive changelog from all git commits.
-    
-    Supports two execution methods:
-    1. Docker container (preferred) - requires Docker to be installed and ghcr.io/the-running-dev/build-agent:latest available
-    2. Direct Nuke execution (fallback) - requires .NET SDK and compiled Forge project
-    
+    Runs the Forge build from this repository's source with `--change-log-source releases`, which rewrites
+    only the block between the forge:changelog markers in documentation/src/pages/CHANGELOG.md: one section
+    per version tag, newest first, after the commits since the last tag. The same history always gives the
+    same file. The Docs workflow runs the same command before it builds the site, so running this script is
+    only needed to preview the page locally.
+
+    It runs from source rather than the published image so the page uses the Forge in this checkout.
+    .build/.build.env.map requires RegistryToken and NotificationsWebHookUrl; generating the change log reads
+    neither, so placeholders stand in for any that are unset, for this process only.
+
     .EXAMPLE
-    .\changelog.ps1
+    ./changelog.ps1
 #>
 
-Write-Host "Generating Changelog from Git History..." -ForegroundColor Cyan
+$ErrorActionPreference = 'Stop'
 
-# Try to use Docker first if available
-$dockerAvailable = $null -ne (Get-Command docker -ErrorAction SilentlyContinue)
+$changeLog = 'documentation/src/pages/CHANGELOG.md'
 
-if ($dockerAvailable) {
-    Write-Host "Using Docker Container for Changelog Generation..." -ForegroundColor Yellow
-    
-    & docker run `
-        --rm `
-        -v ./:/workspace `
-        -it ghcr.io/the-running-dev/build-agent:latest `
-        build forge --change-log-source all
-} else {
-    Write-Host "Docker not Found, Falling Back to Direct Nuke Execution..." -ForegroundColor Yellow
-    
-    & dotnet run --project forge/Forge/Forge.csproj -- --change-log-source 'all'
+foreach ($name in 'RegistryToken', 'NotificationsWebHookUrl') {
+    if (-not [Environment]::GetEnvironmentVariable($name)) {
+        [Environment]::SetEnvironmentVariable($name, 'https://example.invalid/unused-by-forge')
+    }
 }
 
-if ($LASTEXITCODE -eq 0) {
-    Write-Host "Changelog Generated Successfully!" -ForegroundColor Green
-    
-    # Copy the generated changelog to the documentation site
-    $sourceFile = Join-Path $PSScriptRoot "CHANGELOG.md"
-    $docsPagesDir = Join-Path (Join-Path (Join-Path $PSScriptRoot "documentation") "src") "pages"
-    $destFile = Join-Path $docsPagesDir "CHANGELOG.md"
-    
-    if (Test-Path $sourceFile) {
-        Write-Host "Copying Changelog to Documentation Site..." -ForegroundColor Yellow
-        
-        Copy-Item -Path $sourceFile -Destination $destFile -Force
-        
-        Write-Host "Changelog Copied to: $destFile" -ForegroundColor Green
-    }
-    
-    Write-Host "Check CHANGELOG.md and documentation\src\pages\CHANGELOG.md for Updates." -ForegroundColor Green
-} else {
+Write-Host "Regenerating $changeLog from the Git History..." -ForegroundColor Cyan
+
+Push-Location $PSScriptRoot
+try {
+    & dotnet run --project forge/Forge/Forge.csproj -- `
+        --change-log-source releases `
+        --change-log-file $changeLog `
+        --notifications false `
+        --dry-run true
+}
+finally {
+    Pop-Location
+}
+
+if ($LASTEXITCODE -ne 0) {
     Write-Host "Failed to Generate Changelog. Exit Code: $LASTEXITCODE" -ForegroundColor Red
-    
+
     exit $LASTEXITCODE
 }
+
+Write-Host "Changelog Regenerated: $changeLog" -ForegroundColor Green

@@ -1,34 +1,142 @@
 # Changelog
 
-Entries from 2025.05.26 to 2025.08.06 are the commit messages of that period, unedited; the version tags are `v0.0.0` to `v1.1.0-2`. Release notes for 2.0.0 are in the [2.0.0 release notes](https://build-agent.subzerodev.com/docs/release-notes/release-notes-2-0-0).
+Every section below is generated from the Git history when the site is built: `## Unreleased` holds the commits since the last release, and each release lists the commits its tag added. The [release notes](https://build-agent.subzerodev.com/docs/release-notes/release-notes-2-0-0) and the [migration guide](https://build-agent.subzerodev.com/docs/migration) are the full account of 2.0.0.
 
-## Unreleased (2.0.0)
+<!-- forge:changelog:start -->
 
-2.0.0 has not been published. The notes below summarise what is in the repository; the [2.0.0 release notes](https://build-agent.subzerodev.com/docs/release-notes/release-notes-2-0-0) and the [migration guide](https://build-agent.subzerodev.com/docs/migration) are the full account.
+## Unreleased
 
-- A project configuration file (`buildagent.yml`, `buildagent.yaml` or `buildagent.json`) sets the build type and its parameters, and is validated before any target runs.
-- A health-checked update of a running container, with rollback.
-- `build-agent build` runs a build from the host in the image of the tool's own version, and the repository is a GitHub Action (`uses: The-Running-Dev/Docker-BuildAgent@v2.0.0`) that runs it in a workflow.
-- `BuildAgent.Tool` is published to nuget.org through Trusted Publishing, with no stored API key.
-- The image can run its own Docker daemon (Docker-in-Docker) when started `--privileged` with `BUILD_AGENT_DOCKERD=1`; without the opt-in nothing changes.
-- The PowerShell module's default image is pinned to the module's own version; launcher failures carry a stable error code and exit status; map-derived environment no longer overwrites a variable that is already set.
-- Build exit statuses are documented on the [exit codes](https://build-agent.subzerodev.com/docs/exit-codes) page.
-- The documentation is checked in CI against the code: names, paths and links in the docs must exist.
+- feat(forge): add a releases change log that rewrites one section per version tag
+- ci: Bump the actions group across 2 directories with 4 updates (#144)
+- feat(release): log each sink's push result (#147)
 
-## History
+## v2.3.0 (2026.12.09)
 
-### 2025.08.06
+- ci: fold release-tag.yml into release.yml (#146)
+- build: Bump the nuget group with 4 updates (#145)
+- build: Bump the nuget group with 5 updates (#140)
+- build: Bump the nuget group with 4 updates (#139)
+- ci: Bump the actions group across 2 directories with 2 updates (#138)
 
-- Updated Docs Config
-- Add GitHub Copilot instructions for Docker-BuildAgent, including project overview, core architecture with specialized build types, base class pattern, component interfaces, build configuration system with files structure and syntax examples, key components/services, parameter inheritance hierarchy, utilities description. Also includes build execution patterns with container-based execution and local PowerShell scripts examples. Lastly covers PowerShell automation core helper module functions and build script architecture details.
+## v2.2.0 (2026.11.09)
 
-### 2025.08.04
+- fix(ci): restore release config-digest metadata on hosted Docker (#137)
+- ci: Bump the actions group across 2 directories with 3 updates (#135)
+- feat(update): reproduce runner settings when replacing a container (#136)
+- fix(forge): remove unused System.CommandLine dependency (#134)
+- build: Bump the nuget group with 11 updates (#127)
+- ci: bump the actions group across 3 directories with 12 updates (#118)
 
+## v2.1.0 (2026.10.31)
+
+- fix(release): treat a version the feed serves in place of the asked one as not published (#133)
+- fix(dind): let the command stop on SIGINT and SIGQUIT (#132)
+- fix(release): keep the version tag when editing and publishing the draft (#131)
+
+## v2.0.0 (2026.10.30)
+
+- fix(release): build forge into artifacts/ before the release builds the image (#130)
+- fix: prompt for the release keys in-process with scripts/Start-ReleaseSetup.ps1 (#129)
+- feat: run a Docker daemon inside the image on opt-in (Docker-in-Docker) (#128)
+- feat: run builds from the host with build-agent build and wrap it in a GitHub Action (#123)
+- docs(design): reconcile the design with Trusted Publishing (#124)
+- feat: publish to nuget.org through Trusted Publishing and script the release setup (#121)
+- feat: release through forge/Publish with own-tag releases and pre-releases (#116)
+- Remove the Measure-Session UserPromptSubmit hook (#115)
+- feat: name the global tool BuildAgent.Tool with command build-agent and make it packable (#113)
+- chore: delete dead code and replace tautological build-type tests (#111)
+- Sync AgentKit files to v2026.10.06.1 (#110)
+- ci: pin actions to SHAs, scan the image, least-privilege tokens and dependabot (#109)
+- fix: update tool pulls first, refuses unreproduced settings, and handles interruption (#108)
+- fix: block undeprecated removals at any major and pick the baseline by version (#107)
+- fix: honour -isProduction:$false and show local build errors (#106)
+- fix: classify build failures and harden forge common services (#105)
+- fix: case-sensitive kebab-case conversion and absolute workspace mount in the module (#104)
+- fix: record each sink's artifact identity and resume only on a match (F4) (#103)
+- fix: claim a version with an atomic ref before the draft (F5) (#102)
+- feat: the updater sends its own webhook notification (F6) (#101)
+- fix: move latest after the release is published (F8) (#100)
+- design: adjudicate red-team F4, F5, F6 and F8 (align) (#99)
+- fix: restore the docs-server EXPOSE 3000 and HEALTHCHECK removed in #97 (#98)
+- fix: default ArtifactsDir to artifacts per the module spec, drop the image's docs-server EXPOSE and HEALTHCHECK (#97)
+- docs: one canonical copy per fact, contract footer, terminology, pnpm-first detection (#95)
+- docs: add the contributor surface, rewrite the templates without emoji, document the local flows (#94)
+- ci: run the parameter tables check, gate the docs deploy on the docs checks, pin the toolchain (#93)
+- docs: fix remaining factual errors in docs, scripts and site metadata (#92)
+- ci: check out submodules in the release workflows (#91)
+- docs: fix factual errors found in the documentation audit (#90)
+- track: open #88 for the TemplateLocation fallback-directories question, refresh work mirror (#89)
+- docs: onboarding tables in the README and Fast Track (#87)
+- docs: fix fast-track anchors, drop the checklist, note the unwired release pipeline and surface gate (#86)
+- docs: curate the changelog header and add an Unreleased (2.0.0) section (#85)
+- ci: DocsCheck fails unclosed code fences and corrupted characters (#84)
+- docs: design chain descriptive fixes (#82)
+- docs: architecture and contributor docs match the code (#81)
+- docs: build types, targets, parameters and exit codes match the code (#83)
+- docs: comment-based help for the PowerShell module, with a Pester guard (#79)
+- docs: README, site home page and ci-cd describe the real workflows (#80)
+- fix: Release workflow rejects its unsupported version input; docs describe the four template directories (#78)
+- docs: add pages for the project configuration file, the update tool and the PowerShell module (#77)
+- docs: release docs describe what the workflows do and that 2.0.0 is unreleased (#76)
+- fix: rename ChangeLogConfigService.cs, dropping a stray bullet from its filename (#75)
+- ci: run every test project via forge/Forge.sln (#74)
+- S13: test wrapper exit-2 passthrough and file bytes on success (S13.4, S13.9) (#73)
+- track: refresh work mirror and projection (#69 closed) (#72)
+- S13: the build reads the project's configuration file before it runs (#71)
+- track: open S13 issue (#69) and refresh work mirror and projection (#70)
+- plan: S13 — the build reads the project's configuration file before it runs (#11) (#68)
+- align: #11 — the build path owes the call into Config; the contract stands (#67)
+- track: refresh work mirror and projection (#1 closed) (#66)
+- align: retire the tools/ kit copies and record documents and decisions in design state (#65)
+- track: refresh work mirror and projection (S2-S4, S8, S9 closed) (#64)
+- S12: Every document about a public surface has one owner (#63)
+- S11: One page that states the promise, and a way to move to 2.0.0 (#62)
+- S10: Documentation cannot name what the product does not have (#61)
+- S9: The PowerShell module runs its own image version (#60)
+- S8: A working example for every build type, in both formats (#59)
+- S7: One predictable precedence across every source (#58)
+- S6: One configuration file per project, validated completely (#57)
+- S5: Clearing a lock left by an update that was killed (#56)
+- track: refresh work mirror and projection (#55)
+- ci: add Claude Code Review workflow (#54)
+- S4: When the new image does not come up, the old one comes back (#53)
+- S3: A version publishes exactly once (#52)
+- S2: close residue-message and round-trip-probe gaps (S2.9, S2.22, S2.23) (#51)
+- S2: Updater — update a running container, or refuse without touching it (#50)
+- S1: Surface namespace — derive and compare the public surface (#49)
+- sync: remove stale AgentKit command copies and retire their infra (#48)
+- sync: update AgentKit to v2026.09.20 (#47)
+- track: refresh work mirror and projection (#46)
+- track: refresh work mirror and projection (#45)
+- Author invariant records and replace the invariants tables with a projected region (#44)
+- Make design/20-contract.md readable by the design-state checker (#43)
+- Add missing invariants projected region to design/20-contract.md (#42)
+- Add design/state-index.md so projections have a target (#41)
+- Move ## Landed after ## Outstanding in 30-slices.md (#40)
+- track: refresh work mirror (#39)
+- Author the contract and slice set for 2.0.0 (#26)
+- Write design/20-contract.md for v2.0.0 (#25)
+- Reinstall AgentKit at fcf409f: collapse AGENTS.md to a pointer (#24)
+- track: refresh work mirror (#23)
+- Adjudicate red-team F3: fail the release gate on any manifest difference (#22)
+- Officialize Docker-BuildAgent product brief (#21)
+- Enable flexible Docker template discovery in user repositories (#15)
+- Upgrade AgentKit to 9911712 (#20)
+- chore: upgrade AgentKit to 9911712
+- Install SubZeroDev AgentKit (#19)
+- Fix docs workflow to build docs-template without build-agent image (#18)
+- Feature/updating docs template (#17)
 - Add environment variables for GitHub and Registry tokens, and Notifications WebHook URL.
 - Add setup steps for environment and fetch latest changelog.
 - Add latest changelog retrieval step in documentation workflow
+
+## v1.1.0-2 (2025.08.04)
+
 - Update workflow name to "Release" for clarity and consistency.
 - Update workflow job names and step descriptions
+
+## v1.0.0 (2025.08.04)
+
 - The Final Countdown
 - Update gitignore to include new directories and remove navbarLinks.ts. Refactor documentation links for consistency and fix typos in fast-track.md and parameters.md.
 - Fixing Docs Build Workflow
@@ -48,13 +156,7 @@ Entries from 2025.05.26 to 2025.08.06 are the commit messages of that period, un
 - Refactor git clone to support branch specification
 - WIP
 - Clean up in favor of new template
-
-### 2025.08.03
-
 - Work in Progress
-
-### 2025.07.29
-
 - Build Fix and Docs Update
 - Merge pull request #7 from The-Running-Dev/feature/code_coverage_in_ci
 - Update CI and release workflows with enhanced testing, coverage reporting, and documentation integration.
@@ -76,14 +178,8 @@ Entries from 2025.05.26 to 2025.08.06 are the commit messages of that period, un
 - Update workflows to set working directory for build and release jobs.
 - Update CI and release workflows to use 'nuke' commands for Docker operations.
 - - Automated testing for Docker Build Agent project, PRs & branches. - Optimized CI resource usage - Added duplicate action prevention - Enhanced build process validation - Implemented new services and DI usages - Added new NodeInDocker build type - Added more tests - Updated documentation - Cleanup
-
-### 2025.07.22
-
 - Adding Missing Binaries
 - Update gitignore, build schema, Updated Dockerfile setup, build script, and documentation scripts. Refactor DockerParams class for managing Docker images.
-
-### 2025.07.20
-
 - Remove subproject from docs-ui
 - Update repository_dispatch event type for documentation workflow
 - Additional Docs, Better Styling, Logo
@@ -94,9 +190,6 @@ Entries from 2025.05.26 to 2025.08.06 are the commit messages of that period, un
 - Merge pull request #4 from The-Running-Dev/feature/cleanup
 - Merge remote-tracking branch 'origin/main' into feature/cleanup
 - Update CI, Docs, and Release workflows triggers and conditions.
-
-### 2025.07.19
-
 - Merge pull request #3 from The-Running-Dev/feature/cleanup
 - Update condition to skip push events for open PRs on main branch
 - Update CI workflow to skip job runs for specific paths and PRs
@@ -111,7 +204,7 @@ Entries from 2025.05.26 to 2025.08.06 are the commit messages of that period, un
 - Restructure and Cleanup
 - Cleanup
 
-### 2025.07.18
+## 0.4.0 (2025.07.18)
 
 - Updated README
 - Temporary Rename
@@ -132,29 +225,26 @@ Entries from 2025.05.26 to 2025.08.06 are the commit messages of that period, un
 - Update Forge/Common/Entities/BuildConfig.cs
 - Update Forge/Node/Properties/launchSettings.json
 - Cleanup and Fixes
-
-### 2025.07.17
-
 - Working Next Version
 
-### 2025.07.09
+## v0.3.0 (2025.07.09)
 
 - Added Build Notifications
 
-### 2025.06.04
+## v0.2.0 (2025.06.04)
 
 - Forces tag creation and push
-
-### 2025.06.02
-
 - Fixes typo in workflow
+
+## v0.1.0 (2025.06.02)
+
 - Updates documentation and adds ContainerCI details
+
+## v0.0.0 (2025.06.02)
+
 - Ensures consistent Git tag creation and pushing
 - Adds version prefix to git tags
 - dummy commit
-
-### 2025.06.01
-
 - Renames CI workflow for container builds
 - Simplifies CI workflow and GitVersion config.
 - Adds git safe directory configuration
@@ -162,9 +252,6 @@ Entries from 2025.05.26 to 2025.08.06 are the commit messages of that period, un
 - Renames container CI command
 - Renames GitHubPackagesToken to RepositoryToken
 - Refactors build process to use Docker project
-
-### 2025.05.31
-
 - Refactors build pipeline dependencies
 - Removes Publish target from DockerPipeline
 - Fixes target name in CI workflow
@@ -184,13 +271,7 @@ Entries from 2025.05.26 to 2025.08.06 are the commit messages of that period, un
 - Streamlines .NET tool installation in CI
 - Makes gitversion accessible in path
 - Migrates to NUKE build system
-
-### 2025.05.30
-
 - Adds .NET 8 SDK, Git, and GitVersion to build agent
-
-### 2025.05.26
-
 - Simplifies build workflow description
 - Removes trivy scan and unused dependency
 - Adds deployment dependencies
@@ -208,3 +289,4 @@ Entries from 2025.05.26 to 2025.08.06 are the commit messages of that period, un
 - Adds build and push workflow for the agent
 - First Commit
 
+<!-- forge:changelog:end -->

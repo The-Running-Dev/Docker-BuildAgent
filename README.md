@@ -190,7 +190,7 @@ docs-template/             the pinned Docusaurus-Template submodule that builds 
 design/                    the design chain and the contract (design/20-contract.md)
 PSModule.requirements.md   the PowerShell module contract
 .github/                   workflows and shared actions
-changelog.ps1              regenerates CHANGELOG.md from the Git history
+changelog.ps1              regenerates the site changelog page from the Git history (the Docs workflow does this too)
 scripts/build-docs-local.ps1   previews the documentation site with hot reload
 ```
 
