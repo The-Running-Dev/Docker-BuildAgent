@@ -133,7 +133,7 @@ Launchers ········► Image            (by published version, not by cod
 - **Acyclic:** Config depends on nothing in the product. The Surface model reads declarations without executing builds. Nothing depends on the Release pipeline, the Docs check, the Launchers or the Updater.
 - **Launchers:** the launch path depends on the Image only through its published invocation surface and shares no code with Build types.
 - **Updater:** depends on no other product module. It notifies through its own small webhook sender, which shares only the webhook setting's name with the notifications in Build types and no code, so the global tool takes no reference into Build types (2026-10-03 decision).
-- **node-template:** the script flow resolves configuration by calling the Config module, not by reimplementing it, so there is exactly one validation contract.
+- **node-template:** runs as a Forge build type with a `NodeTemplateParams` class, so Config resolves its configuration in-process before the PowerShell steps run, and there is exactly one validation contract (2026-12-10 decision on U-5).
 
 ## Control flow
 
@@ -388,7 +388,7 @@ Steps 1–3 change nothing and take no lock. Step 4 creates the lock and step 5 
 - **What fails:** a labelled prior container exists, or a log start entry has no outcome.
 - **Detection:** inspection at start.
 - **System response:** refuse before changing anything.
-- **User sees:** the residue and the interrupted update's id. The operator's way to complete the restore is a contract item.
+- **User sees:** the residue and the interrupted update's id. The operator completes the restore with `build-agent update --recover <container>`, after clearing a dead update's lock with `--clear-lock` (2026-12-10 decision on recovering residue).
 
 **Registry pull**
 
@@ -504,9 +504,10 @@ Steps 1–3 change nothing and take no lock. Step 4 creates the lock and step 5 
    - **Rejected:** comparing the new container's inspect output against the original's before removing the prior container. The comparison set is large and moves with every Docker version, and a new image legitimately changes image-derived fields, so separating loss in translation from a change the image caused is guesswork; a false positive turns a good update into a spurious rollback. Refusing a known-unsupported shape is checkable, diffing two inspect outputs across Docker versions is not.
    - **Rejected:** retaining the prior container after success as a rollback window. It needs a third product-owned name and a rename on the success path to stay distinguishable from residue, because labels are immutable after creation and an in-flight marker cannot be flipped to retained. More decisively, rollback after a *successful* update is a capability the brief does not carry: it ties restore to a health check that did not pass.
 5. **One validation contract across C# and PowerShell build types.**
-   - **Chosen:** node-template's script flow calls the Config module.
+   - **Chosen:** node-template runs as a Forge build type with a `NodeTemplateParams` class. Forge resolves its configuration through Config in-process, then runs the existing PowerShell steps with the resolved values (2026-12-10 decision on U-5).
    - **Rejected:** a parallel PowerShell validator. Two implementations of one contract diverge.
-   - **Rejected:** porting node-template into Forge now. It rewrites a working flow to obtain one capability, which is close to the replacement the brief rules out.
+   - **Rejected:** PowerShell reading the resolved configuration as JSON from a Forge target or a tool subcommand. The JSON becomes a new public format to version and protect.
+   - **Rejected:** porting node-template's steps into C#. It rewrites a working flow to obtain one capability, which is close to the replacement the brief rules out.
    - **Rejected:** NUKE's built-in parameters file. It is JSON-only, has no schema version, handles unknown keys by NUKE's rules not ours, and does not reach node-template.
 6. **Configuration precedence placement.**
    - **Chosen:** module configuration at the argument level below explicit arguments, and map-derived environment below process environment.

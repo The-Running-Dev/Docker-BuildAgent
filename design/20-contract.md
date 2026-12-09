@@ -53,7 +53,7 @@ decision).
 | **I20** | **Secrets are not project-file values.** A parameter declared secret is rejected when it appears in the project configuration file. It is supplied by argument, environment variable or mapping file only. Owner: Config. Enforcement: `[instruction]` | — | instruction | — |
 | **I21** | **Resolved configuration is never persisted.** The resolved set exists for the duration of one invocation. Any display of it redacts secret-declared values. Owner: Config. Enforcement: `[instruction]` | — | instruction | — |
 | **I22** | **Map-derived environment does not overwrite the process environment.** A value already present in the process environment wins over a value the mapping file produces. Owner: Config, Build types. Enforcement: `[instruction]` — `forge/Common/Base.cs:229` loads the generated file through `EnvironmentLoader.LoadWithoutClobbering`, which passes `clobberExistingVars: false` (`forge/Common/Utilities/EnvironmentLoader.cs:14`) and is exercised by `forge/Common.Tests/Utilities/EnvironmentLoaderTests.cs:33` | — | instruction | — |
-| **I23** | **One validator.** The `node-template` flow resolves configuration by calling Config. No second validation implementation exists. Owner: Config. Enforcement: `[instruction]` — `scripts/nuke/build.ps1` calls no configuration module today | — | instruction | — |
+| **I23** | **One validator.** The `node-template` flow resolves configuration by calling Config. No second validation implementation exists. Owner: Config. Enforcement: `[instruction]` — `node-template` is a Forge build type, so `Base.Build` resolves its configuration through Config before the PowerShell steps run (2026-12-10 decision on U-5); until the slice that lands it, `scripts/nuke/build.ps1` calls no configuration module | — | instruction | — |
 | **I24** | **Generated environment files do not outlive the build.** Every environment file the build generates is removed on every exit path, success or failure. Owner: Build types. Enforcement: **partial `[code]`** — `forge/Common/Base.cs:244-251` (`DeleteGeneratedEnvFiles`) removes both `.build/.build.env` and the application environment file `.env` in the repository root (generated at `forge/Common/Components/INodeComponent.cs:48`) on process exit and on cancel, and `Cleanup` (`forge/Common/Base.cs:283-287`, called from `OnBuildFinished`) removes the same two on both build outcomes. A forcible kill that runs neither handler is not covered, and no test asserts the removal of either file after a build | — | instruction | — |
 | **I25** | **No secret value reaches output or an image.** No secret-declared value appears on stdout, on stderr, in a log line, or in a layer of an image the product builds. Owner: Build types, PowerShell module. Enforcement: partial `[code]` for the module (`PSModule.requirements.md` R-SEC-001, R-SEC-002); `[instruction]` elsewhere | — | instruction | — |
 | **I26** | **Deprecation warns, never fails.** Use of a deprecated item emits a warning naming the item, the release that deprecated it and its replacement, and the invocation continues. Owner: Config, Build types. Enforcement: `[instruction]` | — | instruction | — |
@@ -184,6 +184,9 @@ Semantics a declaration cannot carry:
 - `UpdateOptions` is recorded as given, before any defaulting, so a record says what
   the operator asked for.
 - `Deadline` is written for the operator's benefit only (I32).
+- `Recovered` is the outcome `update --recover` writes onto an open record. The slice
+  that lands the command adds it to `UpdateOutcome` (2026-12-10 decision on recovering
+  residue).
 - `AlreadyCurrent` is a success, not a refusal: the target already runs the target
   image and the update takes no lock and writes no record.
 - The settings the replacement reproduces are: the logging configuration, privileged
@@ -367,6 +370,7 @@ build-agent build <type> [--<parameter> <value>]...
 build-agent update <container> [--image <reference>] [--health-timeout <duration>]
                                [--no-restore] [--notify <url>]
 build-agent update --clear-lock <container>
+build-agent update --recover <container>
 ```
 
 - `build` accepts the same five types and the same parameter names as the in-image
@@ -388,6 +392,16 @@ build-agent update --clear-lock <container>
 - `--no-restore` disables automatic restore; restore is the default.
 - `--clear-lock` is the only operator action that removes a lock it does not own
   (I31). It takes no other action and never touches the target.
+- `--recover` completes the restore of an interrupted update (2026-12-10 decision on
+  recovering residue). It refuses with 21 while any lock exists for the target, past its
+  deadline or not (I31, I32); the operator clears a dead update's lock with `--clear-lock`
+  first. Otherwise it takes the lock, removes a replacement holding the target's name,
+  returns the prior container to that name by rename and starts it (I39), writes
+  `Recovered` as the open record's outcome, and releases the lock. If the interruption came
+  before the rename, it starts the target as it stands. It always rolls back and never
+  completes the interrupted update forward, because the replacement never passed the
+  health wait. With no residue it changes nothing and exits 0. It restores the container
+  only (I43).
 
 Exit statuses of `build`: the container's own status, unchanged (I28), or, before the
 container starts:
@@ -418,6 +432,10 @@ Exit statuses of `update`:
 | 24 | Refused — the update log cannot be written |
 | 30 | The target image could not be obtained |
 | 1 | Any other failure |
+
+`update --recover` exits 0 when the prior container runs under the target's name again or
+there was nothing to recover, 21 while a lock is held, 12 (`RestoreFailed`) when the prior
+container cannot be returned, and 1 for any other failure.
 
 Every refusal message names the target container, the reason, and the operator action
 that clears it. A lock refusal additionally names the lock's owning host, process and
@@ -490,7 +508,13 @@ recorded in `design/90-decisions.md` under `## Open`.
 ### Build parameters
 
 Declared at [`forge/Common/Parameters/`](../forge/Common/Parameters/) —
-`ForgeParams`, `DockerParams`, `NodeParams`, `NodeInDockerParams`.
+`ForgeParams`, `DockerParams`, `NodeParams`, `NodeInDockerParams`, and, from the slice
+that lands U-5's decision, `NodeTemplateParams`.
+
+No build setting is declared outside a `*Params` class (2026-12-10 decisions on U-5 and
+U-15). `NodeTemplateParams` carries `AppDir`, `PackageManager`, `SkipInstall`,
+`IsProduction` and `NodeTemplateRepositoryUrl`; `ForgeParams` carries `ChangeLogSource`
+and `ChangeLogFile`. Their command-line names do not change.
 
 Semantics this document adds: every public property of a `*Params` class is a
 `BuildParameter` manifest item and a configuration key (I17), derived by the
@@ -568,7 +592,7 @@ for the same commit, which finds the release published and moves `latest` alone
 | `TargetShapeUnsupported` | The configuration contains an element that cannot be reproduced | No | Exit 20 naming the element (I34) |
 | `ImageUnavailable` | The target image cannot be obtained | Yes | Exit 30; no lock was taken (I33) |
 | `LockHeld` | A lock exists for the target | Yes | Exit 21 naming owner, process and age (I32) |
-| `ResiduePresent` | A prior container or an open record exists | No | Exit 22 naming the object and the clearing command |
+| `ResiduePresent` | A prior container or an open record exists | No | Exit 22 naming the object and `update --recover` |
 | `LogUnwritable` | The start entry cannot be flushed | Yes | Exit 24 before any change (I36) |
 | `PinFailed` | The prior image cannot be pinned | Yes | Exit 23 before any change |
 | `ReplacementCreateFailed` | The daemon rejected creation | No | Restore, then exit per outcome |
@@ -629,12 +653,9 @@ environment (2026-10-17 decision on Trusted Publishing).*
 
 *U-2, U-3 and U-4 were resolved by the 2026-09-20 decisions and are struck.*
 
-**U-5 — How the `node-template` flow reaches Config across the language boundary.** The
-design requires one validator (I23) and does not determine whether PowerShell
-calls Config in-process, through a tool subcommand, or through a JSON-emitting
-invocation. Each is a different public surface.
-*Blocks:* Config's public surface, I23's enforcement, and the `node-template`
-slice.
+*U-5 was resolved by the 2026-12-10 decision and is struck. `node-template` becomes a
+Forge build type with a `NodeTemplateParams` class, so Config validates its configuration
+in-process and Forge then runs the existing PowerShell steps with the resolved values.*
 
 *U-6, U-7, U-8 and U-9 were resolved by the 2026-10-03 decisions on red-team findings
 F4, F5, F6 and F8 and are struck: the claim records each artifact's identity, the claim
@@ -658,15 +679,7 @@ identity is recorded just before that sink is written and packages compare by a
 content hash that excludes the repository signature, and a re-run for a published
 release's own commit moves only `latest`.*
 
-**U-15 — Whether the build wrapper's parameters and NUKE's own parameters are protected
-surface.** The manifest derives `BuildParameter` items from the public properties of the
-`*Params` classes alone (§ Build parameters). The parameters of `scripts/nuke/build.ps1`
-(`AppDir`, `PackageManager`, `SkipInstall`, `IsProduction`, `NodeTemplateRepositoryUrl`)
-and the `[Parameter]` fields `ChangeLogSource` and `ChangeLogFile` on `Forge` (`--change-log-source`,
-`--change-log-file`) are
-documented and real, but no manifest item names them, so the surface gate cannot see a
-change to them and the docs check reports each documented use as `UnknownName`. Deriving
-them adds items to the manifest, and so to every later release's baseline; leaving them
-out makes them unprotected names the documentation still teaches.
-*Blocks:* the findings recorded in `design/docs-check-recorded.txt`, and the
-compatibility promise for those names.
+*U-15 was resolved by the 2026-12-10 decision and is struck. No build setting is
+declared outside a `*Params` class: the wrapper's parameters join `NodeTemplateParams`
+(U-5), and `ChangeLogSource` and `ChangeLogFile` move to `ForgeParams`, so the manifest
+derives every one of them with its rule unchanged.*
