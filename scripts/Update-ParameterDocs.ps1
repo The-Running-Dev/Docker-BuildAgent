@@ -99,8 +99,10 @@ function Read-ParamsClasses {
     return $classes
 }
 
+# Ordered, so the rows a build type reads directly follow the order the fields are declared in; a plain
+# hashtable enumerates in a different order on each run, and -Check would then fail at random.
 function Read-NukeFields([string]$RelativePath) {
-    $fields = @{}
+    $fields = [ordered]@{}
     $lines = Get-Content (Join-Path $root $RelativePath)
     for ($i = 0; $i -lt $lines.Count; $i++) {
         if ($lines[$i] -notmatch '^\s*\[Parameter\(') { continue }
