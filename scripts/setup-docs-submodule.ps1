@@ -63,7 +63,7 @@ Write-Host "  3. Build Docker Image: docker build -t build-agent:latest ." -Fore
 Write-Host ""
 Write-Host "[INFO] Note:" -ForegroundColor Cyan
 Write-Host "  - Documentation remains in documentation/docs/" -ForegroundColor White
-Write-Host "  - The template reads docs directly from documentation/" -ForegroundColor White
+Write-Host "  - Builds replace the template's configuration with documentation/docusaurus.config.ts" -ForegroundColor White
 Write-Host ""
 Write-Host "[INFO] To Update Template:" -ForegroundColor Cyan
 Write-Host "  cd docs-template" -ForegroundColor White

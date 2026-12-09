@@ -101,8 +101,10 @@ RUN set -eux; \
     docker --version; \
     pwsh -NoLogo -NoProfile -Command "dotnet tool list -g"
 
-# Build documentation for inclusion in the image and GitHub Pages
+# Build documentation for inclusion in the image and GitHub Pages. The template's own
+# configuration publishes its sample site, so documentation/docusaurus.config.ts replaces it.
 WORKDIR /app/docs-template
+RUN cp /app/documentation/docusaurus.config.ts /app/docs-template/docusaurus.config.ts
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 RUN test -f package.json && test -f pnpm-lock.yaml || (echo "docs-template missing package.json or pnpm-lock.yaml" >&2; exit 1); \
     pnpm install --frozen-lockfile && pnpm build

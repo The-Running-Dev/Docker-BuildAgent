@@ -9,8 +9,9 @@
     hot-reload capabilities. It installs dependencies and starts a Docusaurus
     development server at http://localhost:3000.
 
-    The script runs from the docs-template directory and reads docs directly
-    from documentation/docs via the Docusaurus config.
+    The script copies documentation/docusaurus.config.ts over the template's own
+    configuration, then runs from the docs-template directory, reading docs and pages
+    from documentation/.
 
 .PARAMETER None
     This script takes no parameters.
@@ -51,6 +52,9 @@ if (-not (Test-Path $docsSourceDir)) {
     Write-Error "Documentation Directory not Found at $docsSourceDir"
     exit 1
 }
+
+# Replace the template's own configuration, which publishes its sample site
+Copy-Item -Path './documentation/docusaurus.config.ts' -Destination (Join-Path $templateDir 'docusaurus.config.ts') -Force
 
 # Change to template directory
 Push-Location $templateDir
