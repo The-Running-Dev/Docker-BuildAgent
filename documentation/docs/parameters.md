@@ -37,7 +37,8 @@ In the tables:
 ## Forge
 
 `build forge` generates the change log. Every other table below starts with the same shared settings as this
-one. `--change-log-source` belongs to `build forge` only. The build reads it directly, so it has no config key.
+one. `--change-log-source` and `--change-log-file` belong to `build forge` only. The build reads them directly, so
+they have no config key.
 
 | Flag | Environment variable | Config key | Default |
 |---|---|---|---|
@@ -48,6 +49,7 @@ one. `--change-log-source` belongs to `build forge` only. The build reads it dir
 | `--dry-run` | `DryRun` | `dry-run` | `false` |
 | `--verbosity` | `Verbosity` | `verbosity` | `Normal` |
 | `--change-log-source` | `ChangeLogSource` | none | none |
+| `--change-log-file` | `ChangeLogFile` | none | `CHANGELOG.md` |
 | none | none | `config` | set by the build |
 | none | none | `root-directory` | set by the build |
 | none | none | `repository-url` | set by the build |
@@ -64,10 +66,22 @@ is given.
 
 - Not set, or an empty value: the commits since the last Git tag.
 - `all`: the complete commit history.
+- `releases`: the complete history, one section per version tag.
 - Any other value: the commits since that tag, for example `v1.0.0`.
 
-The target writes `CHANGELOG.md` in the project root, puts the new entries before any existing content,
-and groups commits by date, latest first, with the date written as `yyyy.MM.dd`. The date format is fixed.
+The target writes `--change-log-file`, a path relative to the project root that defaults to `CHANGELOG.md`.
+Dates are written as `yyyy.MM.dd`. The date format is fixed.
+
+Without `releases`, the target puts the new entries before any existing content and groups the commits by date,
+latest first. Each run adds a section, so run it once per release.
+
+With `releases`, the target writes a `## Unreleased` section for the commits since the last version tag, then a
+`## <tag> (<date>)` section for each version tag, newest first, with the commits that tag added. A version tag
+is one like `v1.2`, `1.2.3` or `v1.2.3-rc.1`; other tags are ignored. The sections go between the lines
+`<!-- forge:changelog:start -->` and `<!-- forge:changelog:end -->`, and only that block is rewritten, so the
+same history always gives the same file and any text you keep outside the markers stays. When the file has no
+markers yet, the block goes after its first `# ` title line, or at the top when it has none. It needs the full
+history and tags, so a CI checkout must fetch them (`fetch-depth: 0` in `actions/checkout`).
 
 ## Docker
 

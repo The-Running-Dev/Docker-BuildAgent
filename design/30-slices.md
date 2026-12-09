@@ -104,7 +104,7 @@ every setting the replacement does not carry over, and carries the logging confi
 
 **The wrapper's and NUKE's own parameters on the surface (U-15).** The build wrapper's
 parameters and the `ChangeLogSource` field are documented but derived into no manifest item, so
-no slice can protect them or clear the docs check's ten recorded findings until U-15 is decided.
+no slice can protect them or clear the docs check's recorded findings until U-15 is decided.
 
 **Recovering prior-container residue.** The contract's tool surface has `update --clear-lock` and no
 command that returns a prior container left behind by an interrupted update. An operator can

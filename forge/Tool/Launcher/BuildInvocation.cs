@@ -35,7 +35,7 @@ public static class BuildInvocation
     /// </summary>
     public static readonly IReadOnlyList<string> ParameterEnvironmentNames = new[]
     {
-        "ArtifactsDir", "ChangeLogSource", "CreateGitHubRelease", "DockerFile", "DryRun", "ForceNotifications",
+        "ArtifactsDir", "ChangeLogFile", "ChangeLogSource", "CreateGitHubRelease", "DockerFile", "DryRun", "ForceNotifications",
         "ForcePush", "ImageTag", "Notifications", "NotificationsWebHookUrl", "PreRelease", "RegistryToken",
         "RegistryUrl", "RegistryUser", "TemplatesDir", "Verbosity",
     };

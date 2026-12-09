@@ -26,6 +26,17 @@ public class Forge : Base<ForgeParams, DiscordNotifications>
     [Parameter("The source of the change log")]
     public readonly string? ChangeLogSource;
 
+    [Parameter("The change log file to write, relative to the root directory (default: CHANGELOG.md)")]
+    public readonly string? ChangeLogFile = "CHANGELOG.md";
+
+    /// <summary>
+    /// Gets the full path of the change log file: <see cref="ChangeLogFile"/> resolved against the root directory,
+    /// or <c>CHANGELOG.md</c> there when no file is set.
+    /// </summary>
+    protected string ChangeLogPath => Path.GetFullPath(Path.Combine(
+        Parameters.RootDirectory ?? Directory.GetCurrentDirectory(),
+        string.IsNullOrWhiteSpace(ChangeLogFile) ? "CHANGELOG.md" : ChangeLogFile.Trim()));
+
     /// <summary>
     /// Configures the current instance by hydrating parameters and setting up the change log configuration.
     /// </summary>
@@ -64,13 +75,13 @@ public class Forge : Base<ForgeParams, DiscordNotifications>
     /// <summary>
     /// Gets the target that generates and saves the changelog to a specified file.
     /// </summary>
-    /// <remarks>This target depends on the <c>Setup</c> target and executes the process of writing the
-    /// changelog to a file named <c>CHANGELOG.md</c> using the specified configuration parameters.</remarks>
+    /// <remarks>This target depends on the <c>Setup</c> target and writes the changelog to
+    /// <see cref="ChangeLogPath"/> using the specified configuration parameters.</remarks>
     public Target GenerateChangeLog => _ => _
         .DependsOn(Setup)
         .Executes(() =>
         {
-            var changelogPath = "CHANGELOG.md";
+            var changelogPath = ChangeLogPath;
 
             GitService.WriteChangeLog(changelogPath, Parameters.ChangeLogConfig);
 

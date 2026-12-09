@@ -43,7 +43,7 @@ if (-not $Path) { $Path = Join-Path $root 'documentation/docs/parameters.md' }
 # One entry per build type: the page heading the table follows, the Params class, the file declaring
 # the [Parameter] fields, and the NUKE parameters the build type reads without a Params property.
 $Targets = @(
-    @{ Heading = '## Forge';          Params = 'ForgeParams';         Source = 'forge/Forge/Forge.cs';                ReadDirectly = @('ChangeLogSource') }
+    @{ Heading = '## Forge';          Params = 'ForgeParams';         Source = 'forge/Forge/Forge.cs';                ReadDirectly = @('ChangeLogSource', 'ChangeLogFile') }
     @{ Heading = '## Docker';         Params = 'DockerParams';        Source = 'forge/Docker/Docker.cs';              ReadDirectly = @() }
     @{ Heading = '## Node';           Params = 'NodeParams';          Source = 'forge/Node/Node.cs';                  ReadDirectly = @() }
     @{ Heading = '## Node in Docker'; Params = 'NodeInDockerParams';  Source = 'forge/NodeInDocker/NodeInDocker.cs'; ReadDirectly = @() }
@@ -99,8 +99,10 @@ function Read-ParamsClasses {
     return $classes
 }
 
+# Ordered, so the rows a build type reads directly follow the order the fields are declared in; a plain
+# hashtable enumerates in a different order on each run, and -Check would then fail at random.
 function Read-NukeFields([string]$RelativePath) {
-    $fields = @{}
+    $fields = [ordered]@{}
     $lines = Get-Content (Join-Path $root $RelativePath)
     for ($i = 0; $i -lt $lines.Count; $i++) {
         if ($lines[$i] -notmatch '^\s*\[Parameter\(') { continue }

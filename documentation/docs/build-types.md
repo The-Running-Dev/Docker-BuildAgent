@@ -251,9 +251,11 @@ Generates the change log from the Git history.
 
 What it does:
 
-- Writes `CHANGELOG.md` in the project root and puts the new entries before any existing content
-- Takes the commits since the last tag, the complete history, or the commits since a tag you name
-- Groups the commits by date, latest first, with dates written as `yyyy.MM.dd`
+- Writes `CHANGELOG.md` in the project root, or the file `--change-log-file` names
+- Takes the commits since the last tag, the complete history, or the commits since a tag you name, and puts the
+  new entries before any existing content, grouped by date, latest first, with dates written as `yyyy.MM.dd`
+- With `--change-log-source releases`, rewrites one section per version tag between two marker lines instead,
+  so the same history always gives the same file
 
 Usage:
 
@@ -275,6 +277,12 @@ docker run \
   -v ./:/workspace \
   -it ghcr.io/the-running-dev/build-agent:latest \
   build forge --change-log-source v1.0.0
+
+# Rewrite one section per release in a file of your choosing
+docker run \
+  -v ./:/workspace \
+  -it ghcr.io/the-running-dev/build-agent:latest \
+  build forge --change-log-source releases --change-log-file docs/CHANGELOG.md
 ```
 
 The values of `--change-log-source` are in [Parameters](./parameters.md#change-log-source). The targets are `Setup`,
@@ -298,6 +306,28 @@ Output format, with the date of the run in the heading:
 
 With `--change-log-source all` the heading reads `History` in place of `Since <tag>`. Each entry is the commit
 message alone. The format has no option for hashes, authors or other date styles.
+
+With `--change-log-source releases` the file holds one section per version tag, newest first:
+
+```markdown
+# Changelog
+
+<!-- forge:changelog:start -->
+
+## Unreleased
+
+- feat: add the releases change log
+
+## v1.4.0 (2025.08.04)
+
+- Update build script to include 'forge' as a build type option
+- Refactor NodeService to handle different shell commands
+
+<!-- forge:changelog:end -->
+```
+
+Only the text between the markers is rewritten. The rules are in
+[Parameters](./parameters.md#change-log-source).
 
 ---
 

@@ -8,5 +8,10 @@ public enum ChangeLogSource
 {
     All = 0,
     LastTag = 1,
-    SpecificTag = 2
+    SpecificTag = 2,
+
+    /// <summary>
+    /// Every release: one section per tag reachable from HEAD, plus the unreleased commits after the last tag.
+    /// </summary>
+    Releases = 3
 }

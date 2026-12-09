@@ -15,7 +15,7 @@ public interface IChangeLogConfigService
     /// <summary>
     /// Creates a ChangeLogConfig based on the specified input string.
     /// </summary>
-    /// <param name="input">A string representing the source of the change log. Can be null, empty, "all", or a specific tag.</param>
+    /// <param name="input">A string representing the source of the change log. Can be null, empty, "all", "releases", or a specific tag.</param>
     /// <returns>A configured ChangeLogConfig instance.</returns>
     ChangeLogConfig Create(string? input);
 }
@@ -47,9 +47,10 @@ public class ChangeLogConfigService : IChangeLogConfigService
     /// <summary>
     /// Creates a ChangeLogConfig based on the specified input string.
     /// </summary>
-    /// <param name="input">A string representing the source of the change log. Can be null, empty, "all", or a specific tag.
+    /// <param name="input">A string representing the source of the change log. Can be null, empty, "all", "releases", or a specific tag.
     /// If null or empty, the change log is generated from the last tag. If "all", the change log is generated from the entire
-    /// history. Otherwise, the input is treated as a specific tag.</param>
+    /// history. If "releases", it has one section per tag plus the unreleased commits. Otherwise, the input is treated
+    /// as a specific tag.</param>
     /// <returns>A configured ChangeLogConfig instance.</returns>
     public ChangeLogConfig Create(string? input)
     {
@@ -59,6 +60,7 @@ public class ChangeLogConfigService : IChangeLogConfigService
         {
             null or "" => CreateFromLastTag(),
             "all" => CreateFromAllHistory(),
+            "releases" => CreateFromReleases(),
             _ => CreateFromSpecificTag(trimmed)
         };
     }
@@ -78,6 +80,13 @@ public class ChangeLogConfigService : IChangeLogConfigService
         _logger.LogDebug("Creating Changelog Config from All History");
         
         return new ChangeLogConfig(ChangeLogSource.All);
+    }
+
+    private ChangeLogConfig CreateFromReleases()
+    {
+        _logger.LogDebug("Creating Changelog Config from Every Release");
+
+        return new ChangeLogConfig(ChangeLogSource.Releases);
     }
 
     private ChangeLogConfig CreateFromSpecificTag(string tag)

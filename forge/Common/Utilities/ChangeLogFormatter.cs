@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Text;
+using System.Globalization;
 using System.Collections.Generic;
 
 using Entities;
@@ -58,16 +59,7 @@ public static class ChangeLogFormatter
 
             foreach (var commit in group)
             {
-                var line = options.IncludeHash 
-                    ? $"- [{commit.Hash}] {commit.Message}"
-                    : $"- {commit.Message}";
-                    
-                if (options.IncludeAuthor)
-                {
-                    line += $" ({commit.Author})";
-                }
-                
-                changelogBuilder.AppendLine(line);
+                changelogBuilder.AppendLine(FormatCommit(commit, options));
             }
 
             changelogBuilder.AppendLine();
@@ -75,6 +67,58 @@ public static class ChangeLogFormatter
 
         return changelogBuilder.ToString();
     }
+
+    /// <summary>
+    /// Formats release sections into a change log: <c>## Unreleased</c> for commits after the last tag, then
+    /// <c>## {tag} ({date})</c> for each tag, newest first. Sections without commits are left out.
+    /// </summary>
+    /// <param name="releases">The release sections, newest first.</param>
+    /// <param name="options">The formatting options.</param>
+    /// <returns>The change log with <c>\n</c> line endings, or an empty string when no section has commits.</returns>
+    public static string FormatReleases(IReadOnlyList<ChangeLogRelease> releases, ChangeLogFormatOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(releases);
+        ArgumentNullException.ThrowIfNull(options);
+
+        var builder = new StringBuilder();
+
+        foreach (var release in releases.Where(r => r.Commits.Count > 0))
+        {
+            if (builder.Length > 0)
+            {
+                builder.Append('\n');
+            }
+
+            var heading = release.Tag == null
+                ? "## Unreleased"
+                : string.IsNullOrWhiteSpace(release.Date)
+                    ? $"## {release.Tag}"
+                    : $"## {release.Tag} ({FormatDate(release.Date, options)})";
+
+            builder.Append(heading).Append("\n\n");
+
+            foreach (var commit in release.Commits)
+            {
+                builder.Append(FormatCommit(commit, options)).Append('\n');
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    private static string FormatCommit(CommitInfo commit, ChangeLogFormatOptions options)
+    {
+        var line = options.IncludeHash
+            ? $"- [{commit.Hash}] {commit.Message}"
+            : $"- {commit.Message}";
+
+        return options.IncludeAuthor ? $"{line} ({commit.Author})" : line;
+    }
+
+    private static string FormatDate(string date, ChangeLogFormatOptions options) =>
+        DateTime.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+            ? parsed.ToString(options.DateFormat, CultureInfo.InvariantCulture)
+            : date;
 }
 
 /// <summary>

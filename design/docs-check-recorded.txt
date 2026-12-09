@@ -3,7 +3,7 @@
 # Remove a line when its finding is fixed; a stale line is reported.
 #
 # What remains is a gap in the surface manifest, not stale prose: each name is real in the tree (a parameter of
-# scripts/nuke/build.ps1, or the [Parameter] field ChangeLogSource on Forge) but the manifest derives only public
+# scripts/nuke/build.ps1, or the [Parameter] fields ChangeLogSource and ChangeLogFile on Forge) but the manifest derives only public
 # properties of the *Params classes (I17), so the check cannot know it. Whether the wrapper and Nuke parameters join
 # the manifest is open as U-15 in design/20-contract.md § Unresolved; a test keeps every name below present in the tree.
 
@@ -14,6 +14,7 @@ UnknownName	documentation/docs/build-types.md	SkipInstall	Real parameter of the 
 UnknownName	documentation/docs/build-types.md	IsProduction	Real parameter of the build.ps1 wrapper that the surface manifest does not derive (only *Params properties are); the docs are right, the manifest is incomplete.
 UnknownName	documentation/docs/build-types.md	NodeTemplateRepositoryUrl	Real parameter of the build.ps1 wrapper that the surface manifest does not derive (only *Params properties are); the docs are right, the manifest is incomplete.
 UnknownName	documentation/docs/build-types.md	change-log-source	Real Nuke [Parameter] field (ChangeLogSource on Forge) that the surface manifest does not derive (only *Params properties are); the docs are right, the manifest is incomplete.
+UnknownName	documentation/docs/build-types.md	change-log-file	Real Nuke [Parameter] field (ChangeLogFile on Forge) that the surface manifest does not derive (only *Params properties are); the docs are right, the manifest is incomplete.
 UnknownName	documentation/docs/ci-cd.md	change-log-source	Real Nuke [Parameter] field (ChangeLogSource on Forge) that the surface manifest does not derive (only *Params properties are); the docs are right, the manifest is incomplete.
 UnknownName	documentation/docs/fast-track.md	change-log-source	Real Nuke [Parameter] field (ChangeLogSource on Forge) that the surface manifest does not derive (only *Params properties are); the docs are right, the manifest is incomplete.
 UnknownName	documentation/src/pages/index.md	change-log-source	Real Nuke [Parameter] field (ChangeLogSource on Forge) that the surface manifest does not derive (only *Params properties are); the docs are right, the manifest is incomplete.

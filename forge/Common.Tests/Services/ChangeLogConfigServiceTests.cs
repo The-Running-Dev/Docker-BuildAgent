@@ -148,4 +148,16 @@ public class ChangeLogConfigServiceTests
         Assert.Equal(expectedTag, config.Tag);
         _mockGitService.Verify(x => x.GetLastTag(), Times.Never);
     }
+
+    [Theory]
+    [InlineData("releases")]
+    [InlineData(" Releases ")]
+    public void Create_WithReleasesKeyword_ReturnsReleasesConfig(string input)
+    {
+        var config = _service.Create(input);
+
+        Assert.Equal(ChangeLogSource.Releases, config.Source);
+        Assert.Null(config.Tag);
+        _mockGitService.Verify(x => x.GetLastTag(), Times.Never);
+    }
 }

@@ -72,4 +72,13 @@ public class ChangeLogConfigTests
         Assert.Equal(ChangeLogSource.SpecificTag, config.Source);
         Assert.Equal("v1.2.3", config.Tag);
     }
+
+    [Fact]
+    public void FromString_ReturnsReleases_ForReleasesKeyword()
+    {
+        var config = ChangeLogConfig.FromString("releases");
+
+        Assert.Equal(ChangeLogSource.Releases, config.Source);
+        Assert.Null(config.Tag);
+    }
 }

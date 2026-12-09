@@ -100,6 +100,10 @@
   "allOf": [
     {
       "properties": {
+        "ChangeLogFile": {
+          "type": "string",
+          "description": "The change log file to write, relative to the root directory (default: CHANGELOG.md)"
+        },
         "ChangeLogSource": {
           "type": "string",
           "description": "The source of the change log"
