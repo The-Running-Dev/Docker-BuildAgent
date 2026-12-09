@@ -16,5 +16,11 @@ public interface IReleaseSinkPublisher
 {
     ReleaseSink Sink { get; }
 
+    /// <summary>
+    /// Where the sink writes, for the release log: a registry reference or a feed and package id.
+    /// Never carries a secret.
+    /// </summary>
+    string Destination => Sink.ToString();
+
     Task PublishAsync(ReleaseClaim claim);
 }

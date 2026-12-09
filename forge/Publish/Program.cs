@@ -100,7 +100,8 @@ try
             new PackageSinkPublisher(ReleaseSink.GlobalTool, toolPackage, GlobalToolPackager.PackageId, version, PackageFeed.NuGetOrg, nugetKey, runner, http),
             new PackageSinkPublisher(ReleaseSink.PowerShellModule, modulePackage, PowerShellModulePackager.ModuleName, version, PackageFeed.PowerShellGallery, galleryKey, runner, http),
             new ImageLatestTagPublisher(image, runner),
-        });
+        },
+        Console.WriteLine);
 
     var claim = await pipeline.PublishAsync(version, commit, notes, manifest);
     Console.WriteLine($"Released {claim.Version.ToTagString()} ({claim.State}).");

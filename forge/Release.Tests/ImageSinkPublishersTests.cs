@@ -47,6 +47,16 @@ public sealed class ImageSinkPublishersTests : IDisposable
         Assert.Equal("ctx", build[^1]);
     }
 
+    // The release log names the image reference each tag publisher writes.
+    [Fact]
+    public void Destination_NamesTheImageReference()
+    {
+        var runner = new FakeCommandRunner();
+
+        Assert.Equal($"{Image}:2.1.0-rc1", new ImageVersionedTagPublisher(Image, Version, ConfigDigest, runner).Destination);
+        Assert.Equal($"{Image}:latest", new ImageLatestTagPublisher(Image, runner).Destination);
+    }
+
     [Fact]
     public async Task Build_Fails_WhenTheBuildRecordsNoConfigDigest()
     {

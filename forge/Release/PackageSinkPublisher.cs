@@ -75,6 +75,8 @@ public sealed class PackageSinkPublisher : IVersionedSinkPublisher
 
     public ReleaseSink Sink { get; }
 
+    public string Destination => $"{_feed.Name} ({_packageId} {_version.ToPackageString()})";
+
     public string BuiltIdentity { get; }
 
     /// <summary>
