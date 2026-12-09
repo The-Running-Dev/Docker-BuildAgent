@@ -43,7 +43,7 @@ if (-not $Path) { $Path = Join-Path $root 'documentation/docs/parameters.md' }
 # One entry per build type: the page heading the table follows, the Params class, the file declaring
 # the [Parameter] fields, and the NUKE parameters the build type reads without a Params property.
 $Targets = @(
-    @{ Heading = '## Forge';          Params = 'ForgeParams';         Source = 'forge/Forge/Forge.cs';                ReadDirectly = @('ChangeLogSource') }
+    @{ Heading = '## Forge';          Params = 'ForgeParams';         Source = 'forge/Forge/Forge.cs';                ReadDirectly = @('ChangeLogSource', 'ChangeLogFile') }
     @{ Heading = '## Docker';         Params = 'DockerParams';        Source = 'forge/Docker/Docker.cs';              ReadDirectly = @() }
     @{ Heading = '## Node';           Params = 'NodeParams';          Source = 'forge/Node/Node.cs';                  ReadDirectly = @() }
     @{ Heading = '## Node in Docker'; Params = 'NodeInDockerParams';  Source = 'forge/NodeInDocker/NodeInDocker.cs'; ReadDirectly = @() }

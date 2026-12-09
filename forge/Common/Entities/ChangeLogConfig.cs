@@ -41,7 +41,7 @@ public class ChangeLogConfig
     /// <summary>
     /// Creates a ChangeLogConfig instance from a string input for backward compatibility.
     /// </summary>
-    /// <param name="input">A string representing the source of the change log. Can be null, empty, "all", or a specific tag.</param>
+    /// <param name="input">A string representing the source of the change log. Can be null, empty, "all", "releases", or a specific tag.</param>
     /// <returns>A configured ChangeLogConfig instance.</returns>
     /// <remarks>
     /// This method is provided for backward compatibility and simple scenarios where dependency injection is not available.
@@ -56,6 +56,7 @@ public class ChangeLogConfig
         {
             null or "" => new ChangeLogConfig(ChangeLogSource.LastTag),
             "all" => new ChangeLogConfig(ChangeLogSource.All),
+            "releases" => new ChangeLogConfig(ChangeLogSource.Releases),
             _ => new ChangeLogConfig(ChangeLogSource.SpecificTag, trimmed)
         };
     }

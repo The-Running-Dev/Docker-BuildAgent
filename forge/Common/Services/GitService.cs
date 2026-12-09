@@ -4,6 +4,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 using Nuke.Common.Tooling;
 using Nuke.Common.Tools.Git;
@@ -134,6 +135,19 @@ public class GitService : IGitService
 
         _logger.LogDebug($"Generating Changelog for Source: {config.Source}, Tag: {config.Tag ?? "null"}");
 
+        if (config.Source == ChangeLogSource.Releases)
+        {
+            var releases = GetReleases();
+            var formatted = ChangeLogFormatter.FormatReleases(releases, options);
+
+            _logger.LogInformation(
+                "Generated Changelog with {CommitCount} Commits in {ReleaseCount} Sections",
+                releases.Sum(r => r.Commits.Count),
+                releases.Count(r => r.Commits.Count > 0));
+
+            return formatted;
+        }
+
         var commits = GetCommitsSince(config.Tag);
         var result = ChangeLogFormatter.Format(commits, config, options);
 
@@ -172,7 +186,14 @@ public class GitService : IGitService
         }
 
         var content = string.Empty;
-        if (File.Exists(filePath))
+        if (config.Source == ChangeLogSource.Releases)
+        {
+            // The releases log is rebuilt from history every run, so it replaces its own marked block.
+            content = ChangeLogDocument.Merge(File.Exists(filePath) ? File.ReadAllText(filePath) : null, changeLog);
+
+            _logger.LogDebug("Replacing the Generated Block in the Changelog File");
+        }
+        else if (File.Exists(filePath))
         {
             var existingContent = File.ReadAllText(filePath);
 
@@ -200,6 +221,56 @@ public class GitService : IGitService
         
         _logger.LogInformation("Successfully Wrote Changelog to: {FilePath}", filePath);
     }
+
+    /// <summary>
+    /// Splits the history reachable from HEAD at each version tag (<c>v1.2</c>, <c>1.2.3</c>, <c>v1.2.3-rc.1</c>):
+    /// the commits since the last tag, then for each tag the commits it added since the tag before it, newest
+    /// first. Other tags are ignored.
+    /// </summary>
+    /// <returns>The release sections; the first has a null tag and holds the unreleased commits.</returns>
+    internal List<ChangeLogRelease> GetReleases()
+    {
+        // Tagged commits in history order, newest first. When one commit carries several version tags, the
+        // pre-releases come first so the release itself is the section that owns the commit's changes.
+        var tags = _git("log --simplify-by-decoration --decorate-refs=refs/tags/ --pretty=format:%cs%x09%D HEAD")
+            .Select(line => line.Split('\t', 2))
+            .Where(parts => parts.Length == 2)
+            .SelectMany(parts => parts[1]
+                .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Where(decoration => decoration.StartsWith("tag: ", StringComparison.Ordinal))
+                .Select(decoration => decoration["tag: ".Length..].Trim())
+                .Where(tag => VersionTag.IsMatch(tag))
+                .OrderBy(tag => tag.Contains('-') ? 0 : 1)
+                .ThenBy(tag => tag, StringComparer.Ordinal)
+                .Select(tag => (Tag: tag, Date: parts[0].Trim())))
+            .ToList();
+
+        var releases = new List<ChangeLogRelease>
+        {
+            new() { Commits = GetCommits(tags.Count > 0 ? $"{tags[0].Tag}..HEAD" : "HEAD") }
+        };
+
+        for (var i = 0; i < tags.Count; i++)
+        {
+            var range = i + 1 < tags.Count ? $"{tags[i + 1].Tag}..{tags[i].Tag}" : tags[i].Tag;
+
+            releases.Add(new ChangeLogRelease { Tag = tags[i].Tag, Date = tags[i].Date, Commits = GetCommits(range) });
+        }
+
+        _logger.LogInformation("Found {TagCount} Release Tags", tags.Count);
+
+        return releases;
+    }
+
+    private static readonly Regex VersionTag = new(@"^v?\d+\.\d+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private List<CommitInfo> GetCommits(string range) =>
+        _git($"log {range} --pretty=format:%h%x09%an%x09%ad%x09%s --date=short")
+            .Where(line => !string.IsNullOrWhiteSpace(line))
+            .Select(line => line.Split('\t', 4))
+            .Where(parts => parts.Length == 4)
+            .Select(parts => new CommitInfo { Hash = parts[0], Author = parts[1], Date = parts[2], Message = parts[3] })
+            .ToList();
 
     /// <summary>
     /// Gets a list of commits since the specified tag.

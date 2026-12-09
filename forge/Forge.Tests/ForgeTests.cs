@@ -53,6 +53,47 @@ public sealed class ForgeBuildTests : IDisposable
     }
 
     [Fact]
+    public void Configure_ReleasesSource_ChangeLogCoversEveryRelease()
+    {
+        var build = new ForgeBuild();
+        build.SetParameters(CreateParameters());
+        SetField(build, "ChangeLogSource", "releases");
+
+        build.ConfigureForTest();
+
+        Assert.Equal(ChangeLogSource.Releases, build.Parameters.ChangeLogConfig.Source);
+    }
+
+    [Fact]
+    public void ChangeLogPath_ByDefault_IsChangeLogInTheRootDirectory()
+    {
+        var build = new ForgeBuild();
+        build.SetParameters(CreateParameters());
+
+        Assert.Equal(Path.GetFullPath(Path.Combine(_rootDir, "CHANGELOG.md")), build.ChangeLogPathForTest);
+    }
+
+    [Fact]
+    public void ChangeLogPath_WithARelativeFile_ResolvesAgainstTheRootDirectory()
+    {
+        var build = new ForgeBuild();
+        build.SetParameters(CreateParameters());
+        SetField(build, "ChangeLogFile", "documentation/src/pages/CHANGELOG.md");
+
+        Assert.Equal(Path.GetFullPath(Path.Combine(_rootDir, "documentation/src/pages/CHANGELOG.md")), build.ChangeLogPathForTest);
+    }
+
+    [Fact]
+    public void ChangeLogPath_WithABlankFile_FallsBackToTheDefault()
+    {
+        var build = new ForgeBuild();
+        build.SetParameters(CreateParameters());
+        SetField(build, "ChangeLogFile", " ");
+
+        Assert.Equal(Path.GetFullPath(Path.Combine(_rootDir, "CHANGELOG.md")), build.ChangeLogPathForTest);
+    }
+
+    [Fact]
     public void Cleanup_DeletesTheGeneratedEnvironmentFiles()
     {
         var parameters = CreateParameters();
@@ -129,5 +170,7 @@ public sealed class ForgeBuildTests : IDisposable
         }
 
         public void CleanupForTest() => Cleanup();
+
+        public string ChangeLogPathForTest => ChangeLogPath;
     }
 }

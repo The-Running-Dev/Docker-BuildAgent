@@ -766,10 +766,11 @@ release's own commit moves only `latest`.*
 surface.** The manifest derives `BuildParameter` items from the public properties of the
 `*Params` classes alone (§ Build parameters). The parameters of `scripts/nuke/build.ps1`
 (`AppDir`, `PackageManager`, `SkipInstall`, `IsProduction`, `NodeTemplateRepositoryUrl`)
-and the `[Parameter]` field `ChangeLogSource` on `Forge` (`--change-log-source`) are
+and the `[Parameter]` fields `ChangeLogSource` and `ChangeLogFile` on `Forge` (`--change-log-source`,
+`--change-log-file`) are
 documented and real, but no manifest item names them, so the surface gate cannot see a
 change to them and the docs check reports each documented use as `UnknownName`. Deriving
 them adds items to the manifest, and so to every later release's baseline; leaving them
 out makes them unprotected names the documentation still teaches.
-*Blocks:* the ten findings recorded in `design/docs-check-recorded.txt`, and the
+*Blocks:* the findings recorded in `design/docs-check-recorded.txt`, and the
 compatibility promise for those names.
