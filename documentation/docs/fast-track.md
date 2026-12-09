@@ -123,7 +123,7 @@ build-agent build forge --change-log-source all
 In a GitHub workflow, the repository's own action does the same:
 
 ```yaml
-- uses: The-Running-Dev/Docker-BuildAgent@v2.0.0
+- uses: The-Running-Dev/Docker-BuildAgent@v2.4.0
   with:
     type: docker
 ```
