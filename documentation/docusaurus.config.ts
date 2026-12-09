@@ -39,11 +39,29 @@ const config: Config = {
   projectName: 'build-agent',
   organizationName: 'the-running-dev',
   onBrokenLinks: 'warn',
-  onBrokenMarkdownLinks: 'warn',
   markdown: {
     mermaid: true,
+    hooks: {
+      onBrokenMarkdownLinks: 'warn',
+    },
   },
   themes: ['@docusaurus/theme-mermaid'],
+  plugins: [
+    // The template's 404 page links to /demos, which this site does not have.
+    // Its NotFound theme imports components/Custom404 by relative path, which
+    // a site theme override cannot replace, so the module is swapped at bundle time.
+    () => ({
+      name: 'build-agent-not-found',
+      configureWebpack: (_config, _isServer, utils) => ({
+        plugins: [
+          new utils.currentBundler.instance.NormalModuleReplacementPlugin(
+            /components[\\/]Custom404$/,
+            path.resolve(__dirname, '../documentation/src/components/NotFound.tsx')
+          ),
+        ],
+      }),
+    }),
+  ],
   future: {
     v4: true,
   },

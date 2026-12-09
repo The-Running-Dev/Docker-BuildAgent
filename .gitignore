@@ -45,6 +45,9 @@ documentation/static/img/undraw_docusaurus_mountain.svg
 
 forge/TestResults/
 
+# Pester writes its NUnit result file to the directory it runs from.
+testResults.xml
+
 documentation/build/
 
 documentation/src/navbarLinks.ts
