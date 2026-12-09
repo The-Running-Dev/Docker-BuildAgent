@@ -25,6 +25,10 @@ namespace Release;
 /// <c>latest</c> names the highest published stable release: a pre-release never moves it, and
 /// neither does a stable release below the highest one already published. A pre-release label is
 /// one alphanumeric identifier (2.1.0-rc1), the form every sink accepts.
+///
+/// Each sink's outcome goes to the log as one line: pushed, already held and skipped, verified by a
+/// completion re-run, or <c>latest</c> moved or left with the reason. A sink that fails throws
+/// instead, naming the sink.
 /// </summary>
 public sealed class ReleasePipeline
 {
@@ -35,6 +39,7 @@ public sealed class ReleasePipeline
     private readonly ICiPublishingContext _ciContext;
     private readonly IReadOnlyList<IVersionedSinkPublisher> _versionedSinks;
     private readonly IReleaseSinkPublisher? _latestTag;
+    private readonly Action<string> _log;
 
     public ReleasePipeline(
         IReleaseClaimStore claimStore,
@@ -42,7 +47,8 @@ public sealed class ReleasePipeline
         IGitTagChecker gitTagChecker,
         IHighestPublishedVersionSource highestPublishedSource,
         ICiPublishingContext ciContext,
-        IEnumerable<IReleaseSinkPublisher> sinks)
+        IEnumerable<IReleaseSinkPublisher> sinks,
+        Action<string>? log = null)
     {
         _claimStore = claimStore ?? throw new ArgumentNullException(nameof(claimStore));
         _imageTagChecker = imageTagChecker ?? throw new ArgumentNullException(nameof(imageTagChecker));
@@ -64,6 +70,7 @@ public sealed class ReleasePipeline
 
         _versionedSinks = versioned;
         _latestTag = ordered.SingleOrDefault(sink => sink.Sink == ReleaseSink.ImageLatestTag);
+        _log = log ?? (_ => { });
     }
 
     /// <summary>
@@ -251,8 +258,9 @@ public sealed class ReleasePipeline
         // identity is never replaced.
         foreach (var sink in _versionedSinks)
         {
-            if (held.ContainsKey(sink.Sink))
+            if (held.TryGetValue(sink.Sink, out var heldIdentity))
             {
+                _log($"{sink.Sink}: {sink.Destination} already holds {version.ToPackageString()} ({heldIdentity}); not pushed again.");
                 continue;
             }
 
@@ -260,6 +268,7 @@ public sealed class ReleasePipeline
             {
                 claim = await _claimStore.RecordIdentityAsync(claim, sink.Sink, sink.BuiltIdentity).ConfigureAwait(false);
                 await sink.PublishAsync(claim).ConfigureAwait(false);
+                _log($"{sink.Sink}: pushed {version.ToPackageString()} to {sink.Destination} ({sink.BuiltIdentity}).");
             }
             catch (Exception ex)
             {
@@ -276,7 +285,15 @@ public sealed class ReleasePipeline
         await _claimStore.PublishAsync(claim).ConfigureAwait(false);
         var published = claim with { State = ClaimState.Published };
 
-        if (!version.IsPreRelease && (highestPublished == null || version.CompareTo(highestPublished) >= 0))
+        if (version.IsPreRelease)
+        {
+            LogLatestLeft($"{version.ToPackageString()} is a pre-release");
+        }
+        else if (highestPublished != null && version.CompareTo(highestPublished) < 0)
+        {
+            LogLatestLeft($"{highestPublished.ToPackageString()} is the highest published release");
+        }
+        else
         {
             await MoveLatestAsync(published).ConfigureAwait(false);
         }
@@ -337,8 +354,16 @@ public sealed class ReleasePipeline
         }
 
         EnsureHeldMatch(version, held, claim);
+        foreach (var sink in _versionedSinks)
+        {
+            _log($"{sink.Sink}: verified {sink.Destination} holds {version.ToPackageString()} ({held[sink.Sink]}).");
+        }
 
-        if (!version.IsPreRelease)
+        if (version.IsPreRelease)
+        {
+            LogLatestLeft($"{version.ToPackageString()} is a pre-release");
+        }
+        else
         {
             await MoveLatestAsync(claim).ConfigureAwait(false);
         }
@@ -360,6 +385,7 @@ public sealed class ReleasePipeline
         try
         {
             await _latestTag.PublishAsync(published).ConfigureAwait(false);
+            _log($"{_latestTag.Sink}: moved {_latestTag.Destination} to {published.Version.ToPackageString()}.");
         }
         catch (Exception ex)
         {
@@ -368,6 +394,14 @@ public sealed class ReleasePipeline
                 ReleaseSink.ImageLatestTag,
                 $"Release {published.Version.ToPackageString()} is published, but moving latest to it failed: {ex.Message}",
                 ex);
+        }
+    }
+
+    private void LogLatestLeft(string reason)
+    {
+        if (_latestTag != null)
+        {
+            _log($"{_latestTag.Sink}: {_latestTag.Destination} not moved; {reason}.");
         }
     }
 

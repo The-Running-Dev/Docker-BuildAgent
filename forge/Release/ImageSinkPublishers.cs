@@ -33,6 +33,8 @@ public sealed class ImageVersionedTagPublisher : IVersionedSinkPublisher
 
     public ReleaseSink Sink => ReleaseSink.ImageVersionedTag;
 
+    public string Destination => Reference(_image, _version);
+
     public string BuiltIdentity { get; }
 
     /// <summary>
@@ -168,6 +170,8 @@ public sealed class ImageLatestTagPublisher : IReleaseSinkPublisher
     }
 
     public ReleaseSink Sink => ReleaseSink.ImageLatestTag;
+
+    public string Destination => $"{_image}:{LatestTag}";
 
     public Task PublishAsync(ReleaseClaim claim) =>
         _runner.RunCheckedAsync("docker", new[]

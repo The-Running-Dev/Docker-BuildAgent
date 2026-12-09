@@ -21,7 +21,7 @@ public sealed class ReleasePipelineTests
         FakeGitTagChecker GitTagChecker,
         FakeHighestPublishedVersionSource HighestPublished,
         FakeCiPublishingContext CiContext,
-        FakeSinkPublisher[] Sinks) Build()
+        FakeSinkPublisher[] Sinks) Build(System.Collections.Generic.List<string>? log = null)
     {
         var claimStore = new FakeClaimStore();
         var imageTagChecker = new FakeImageTagChecker();
@@ -39,7 +39,7 @@ public sealed class ReleasePipelineTests
             new FakeSinkPublisher(ReleaseSink.GlobalTool),
         };
 
-        var pipeline = new ReleasePipeline(claimStore, imageTagChecker, gitTagChecker, highestPublished, ciContext, sinks);
+        var pipeline = new ReleasePipeline(claimStore, imageTagChecker, gitTagChecker, highestPublished, ciContext, sinks, log == null ? null : log.Add);
 
         return (pipeline, claimStore, imageTagChecker, gitTagChecker, highestPublished, ciContext, sinks);
     }
@@ -988,6 +988,99 @@ public sealed class ReleasePipelineTests
 
         Assert.Equal(ReleaseErrorCode.SinkPublishFailed, ex.Code);
         Assert.Equal(ReleaseSink.ImageLatestTag, ex.Sink);
+    }
+
+    // The release log names each sink's outcome: every versioned sink pushed, in order, then
+    // latest moved.
+    [Fact]
+    public async Task Publish_LogsEachSinksPush_ThenTheLatestMove()
+    {
+        var log = new System.Collections.Generic.List<string>();
+        var (pipeline, _, _, _, _, _, _) = Build(log);
+
+        await pipeline.PublishAsync(Version, CommitSha, TestNotes.Valid, TestManifest.Empty(Version.ToPackageString()));
+
+        Assert.Equal(
+            new[]
+            {
+                "ImageVersionedTag: pushed 2.0.0 to dest-ImageVersionedTag (sha256:built-ImageVersionedTag).",
+                "GlobalTool: pushed 2.0.0 to dest-GlobalTool (sha256:built-GlobalTool).",
+                "PowerShellModule: pushed 2.0.0 to dest-PowerShellModule (sha256:built-PowerShellModule).",
+                "ImageLatestTag: moved dest-ImageLatestTag to 2.0.0.",
+            },
+            log);
+    }
+
+    // A resume logs a sink that already holds the claim's artifact as skipped, with the held identity.
+    [Fact]
+    public async Task Publish_LogsASkippedSink_OnResume()
+    {
+        var log = new System.Collections.Generic.List<string>();
+        var (pipeline, claimStore, imageTagChecker, _, _, _, sinks) = Build(log);
+        SinkFor(sinks, ReleaseSink.ImageVersionedTag).HeldIdentity = "sha256:first-run";
+        imageTagChecker.SeedExisting(Version);
+        claimStore.SeedRef(Version, CommitSha);
+        claimStore.Seed(Claim(CommitSha, ClaimState.Draft).WithIdentity(ReleaseSink.ImageVersionedTag, "sha256:first-run"));
+
+        await pipeline.PublishAsync(Version, CommitSha, TestNotes.Valid, TestManifest.Empty(Version.ToPackageString()));
+
+        Assert.Equal("ImageVersionedTag: dest-ImageVersionedTag already holds 2.0.0 (sha256:first-run); not pushed again.", log[0]);
+        Assert.StartsWith("GlobalTool: pushed 2.0.0", log[1]);
+    }
+
+    // A failing sink logs no push; the sinks before it do.
+    [Fact]
+    public async Task Publish_LogsNoPushForAFailingSink()
+    {
+        var log = new System.Collections.Generic.List<string>();
+        var (pipeline, _, _, _, _, _, sinks) = Build(log);
+        SinkFor(sinks, ReleaseSink.GlobalTool).ShouldFail = true;
+
+        await Assert.ThrowsAsync<ReleaseException>(() =>
+            pipeline.PublishAsync(Version, CommitSha, TestNotes.Valid, TestManifest.Empty(Version.ToPackageString())));
+
+        Assert.Equal(new[] { "ImageVersionedTag: pushed 2.0.0 to dest-ImageVersionedTag (sha256:built-ImageVersionedTag)." }, log);
+    }
+
+    // latest left where it was is logged with the reason.
+    [Fact]
+    public async Task Publish_LogsWhyLatestIsNotMoved()
+    {
+        var preReleaseLog = new System.Collections.Generic.List<string>();
+        var (preRelease, _, _, _, preReleaseHighest, _, _) = Build(preReleaseLog);
+        preReleaseHighest.Highest = new ReleaseVersion(2, 0, 0, null);
+        var rc = new ReleaseVersion(2, 1, 0, "rc1");
+        await preRelease.PublishAsync(rc, CommitSha, TestNotes.Valid, TestManifest.Empty(rc.ToPackageString()));
+
+        var backPatchLog = new System.Collections.Generic.List<string>();
+        var (backPatch, _, _, _, backPatchHighest, _, _) = Build(backPatchLog);
+        backPatchHighest.Highest = new ReleaseVersion(2, 1, 0, null);
+        var patch = new ReleaseVersion(2, 0, 1, null);
+        await backPatch.PublishAsync(patch, CommitSha, TestNotes.Valid, TestManifest.Empty(patch.ToPackageString()));
+
+        Assert.Equal("ImageLatestTag: dest-ImageLatestTag not moved; 2.1.0-rc1 is a pre-release.", preReleaseLog[^1]);
+        Assert.Equal("ImageLatestTag: dest-ImageLatestTag not moved; 2.1.0 is the highest published release.", backPatchLog[^1]);
+    }
+
+    // A completion re-run logs each versioned sink as verified, then the latest move.
+    [Fact]
+    public async Task Publish_CompletionRerun_LogsEachSinkVerified()
+    {
+        var log = new System.Collections.Generic.List<string>();
+        var (pipeline, claimStore, _, gitTagChecker, highestPublished, _, sinks) = Build(log);
+        SeedCompleteRelease(claimStore, gitTagChecker, highestPublished, sinks);
+
+        await pipeline.PublishAsync(Version, CommitSha, TestNotes.Valid, TestManifest.Empty(Version.ToPackageString()));
+
+        Assert.Equal(
+            new[]
+            {
+                "ImageVersionedTag: verified dest-ImageVersionedTag holds 2.0.0 (sha256:built-ImageVersionedTag).",
+                "GlobalTool: verified dest-GlobalTool holds 2.0.0 (sha256:built-GlobalTool).",
+                "PowerShellModule: verified dest-PowerShellModule holds 2.0.0 (sha256:built-PowerShellModule).",
+                "ImageLatestTag: moved dest-ImageLatestTag to 2.0.0.",
+            },
+            log);
     }
 
     private sealed class OrderRecordingSink : IVersionedSinkPublisher
