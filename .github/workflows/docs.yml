@@ -93,6 +93,11 @@ jobs:
         with:
           dotnet-version: 8.x
 
+      # Forge resolves the version with GitVersion when it starts, before any target runs. Keep the
+      # version equal to ARG GITVERSION_VERSION in the Dockerfile and to .github/actions/common.
+      - name: Install GitVersion
+        run: dotnet tool install --global GitVersion.Tool --version 6.5.1
+
       # Rewrites only the block between the forge:changelog markers, one section per version tag,
       # so the published page always matches the history and nothing is committed back.
       # .build/.build.env.map requires both values below; generating the change log reads neither,

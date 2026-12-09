@@ -7,7 +7,8 @@
 #   - Set up Docker Buildx for advanced Docker builds
 #   - Install .NET SDK 8.x for building .NET projects
 #   - Install global .NET tools: GitVersion.Tool and Nuke.GlobalTool, at the versions the Dockerfile
-#     pins (ARG GITVERSION_VERSION and ARG NUKE_VERSION); keep them equal
+#     pins (ARG GITVERSION_VERSION and ARG NUKE_VERSION); keep them equal, and keep GitVersion equal
+#     to the Install GitVersion step in .github/workflows/docs.yml
 #
 # Usage:
 #   - Reference this action in your workflow with:
