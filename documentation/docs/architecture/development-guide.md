@@ -66,9 +66,11 @@ from there:
 `build.sh` is the Linux, macOS and CI equivalent. It always runs the `docker` build type and passes its
 arguments through. Run locally, neither script pushes an image.
 
-`changelog.ps1` regenerates `CHANGELOG.md` from the Git history and copies it to
-`documentation/src/pages/`. It runs the `forge` build type in the published image when Docker is
-available, and otherwise through `dotnet run --project forge/Forge/Forge.csproj`.
+`changelog.ps1` regenerates the site's changelog page, `documentation/src/pages/CHANGELOG.md`, from the
+Git history. It runs the `forge` build type from source with `--change-log-source releases`, which
+rewrites only the block between the `forge:changelog` markers, one section per version tag. The Docs
+workflow runs the same command before it builds the site, so the published page follows the history
+and nothing is committed back; run the script only to preview the page locally.
 
 The build types and their parameters are in [Build Types](../build-types.md) and
 [Parameters](../parameters.md).

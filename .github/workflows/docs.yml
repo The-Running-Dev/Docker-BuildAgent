@@ -18,10 +18,11 @@
 # Build Process:
 #   1. Check: DocsCheck, the site home page check and the parameter tables check; a failure stops
 #      the deployment
-#   2. Checkout repository (with submodules)
-#   3. Install docs dependencies and build docs-template directly
-#   4. Upload generated static files from `docs-template/artifacts`
-#   5. Deploy artifact to GitHub Pages
+#   2. Checkout repository (with submodules, the full history and the tags)
+#   3. Regenerate the changelog page from the history with `build forge --change-log-source releases`
+#   4. Install docs dependencies and build docs-template directly
+#   5. Upload generated static files from `docs-template/artifacts`
+#   6. Deploy artifact to GitHub Pages
 #
 # Benefits:
 #   - Avoids dependency on a prebuilt build-agent image
@@ -86,6 +87,27 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.x
+
+      # Rewrites only the block between the forge:changelog markers, one section per version tag,
+      # so the published page always matches the history and nothing is committed back.
+      # .build/.build.env.map requires both values below; generating the change log reads neither,
+      # so placeholders stand in for the real secrets, which this job has no reason to hold.
+      - name: Regenerate Changelog
+        env:
+          NUKE_TELEMETRY_OPTOUT: '1'
+          RegistryToken: unused-by-forge
+          NotificationsWebHookUrl: https://example.invalid/unused-by-forge
+        run: >-
+          dotnet run --project forge/Forge/Forge.csproj --
+          --change-log-source releases
+          --change-log-file documentation/src/pages/CHANGELOG.md
+          --notifications false
+          --dry-run true
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
