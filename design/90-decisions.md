@@ -6,9 +6,11 @@ Append-only. Newest at the top. The rejected alternatives are the point — with
 
 Every entry below, newest first, by date and title. The entries are not edited; this list follows them.
 
+- 2026-12-09 — One Release workflow takes both a dispatch and a pushed version tag, so nuget.org holds one trusted publishing policy
 - 2026-11-07 — An update reproduces the settings a self-hosted runner and its Docker-in-Docker sidecar are started with
 - 2026-10-30 — The image runs its own Docker daemon on opt-in, through an entrypoint that chains to the base image's
 - 2026-10-25 — `build-agent build` forwards the build's environment by name, takes `BUILD_AGENT_IMAGE` as its only override, and the repository root is a GitHub Action over it
+- 2026-10-17 — nuget.org is published to through Trusted Publishing; the PowerShell Gallery keeps an API key
 - 2026-10-06 — Releases run through `forge/Publish`; a tag on the run's own commit is the release it makes, and a pre-release publishes everywhere but never moves `latest`
 - 2026-10-06 — The global tool is `BuildAgent.Tool` on nuget.org, invoked as `build-agent`, and the release workflow alone holds the publishing keys
 - 2026-10-06 — An update refuses every setting its replacement does not carry over, and pulls before it resolves
@@ -56,6 +58,12 @@ Every entry below, newest first, by date and title. The entries are not edited; 
 _A staging area, not a home. Things noticed mid-slice that were deliberately not acted on. `/track` turns each into a GitHub issue and removes it from here. An item that is a *decision* rather than a *todo* belongs below as an entry, not in an issue._
 
 ---
+
+### 2026-12-09 — One Release workflow takes both a dispatch and a pushed version tag, so nuget.org holds one trusted publishing policy
+Context: The 2026-10-17 entry kept two release workflow files, `release.yml` (dispatch) and `release-tag.yml` (a pushed `v*` tag), and so needed one nuget.org trusted publishing policy for each, because a policy names exactly one workflow file. Releases 2.0.0, 2.1.0 and 2.2.0 were all dispatched from `release.yml`; `release-tag.yml` ran once, and that run was cancelled before it published. Both files ran the same job through `publish-release`, differing only in whether the version came from the tag.
+Chosen: `release.yml` takes both triggers. A push of a `v*` tag passes the tag to `publish-release` as before (the job is named "Release from Tag"); a dispatch takes the version from GitVersion with the optional label, as before. `release-tag.yml` is removed. nuget.org needs one policy: workflow file `release.yml`, environment `release`. The concurrency group, the environment and the release behaviour are unchanged.
+Rejected: Keep two files — two policies to create and keep, for one job. Write the nuget.org profile name into the workflow in place of the `NUGET_USER` variable — the variable is set and checked by `scripts/Initialize-ReleasePublishing.ps1`, and replacing it removes no setup step.
+Reversibility: cheap — the tag trigger can move back to its own file, which then needs its own nuget.org policy again.
 
 ### 2026-11-07 — An update reproduces the settings a self-hosted runner and its Docker-in-Docker sidecar are started with
 Context: The 2026-10-06 decision refused every run option the replacement does not carry over. Self-hosted runner containers are started with `--privileged`, `--cpus`, `--memory`, `--tmpfs /tmp`, `--stop-timeout 60` and `--network-alias docker` on a shared network, so each was refused and none could be updated by `build-agent update`. A live probe against a Docker 29 daemon showed what inspect output holds for each: `HostConfig.Privileged`, `Memory`, `MemorySwap` (the daemon sets it to twice `Memory` when only `--memory` is given), `MemoryReservation`, `NanoCpus`, `HostConfig.Tmpfs` (not in `Mounts`), `Config.StopTimeout`, and per-network `Aliases` (to which the daemon adds the container name and the short id). `--privileged` also makes the daemon add the security option `label=disable`.

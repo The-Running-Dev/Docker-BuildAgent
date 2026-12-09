@@ -152,7 +152,7 @@ Run these from the repository root.
 | Build the image | `dotnet build forge/Forge.sln -o artifacts -c Release`, then `docker build -t build-agent:dev .` |
 | Before opening a pull request | The .NET tests, the DocsCheck command and the Pester tests above |
 | CI on a pull request (`ci.yml`) | Three jobs: module tests on Windows PowerShell 5.1 and PowerShell 7; Docs Check (the DocsCheck command, then `pwsh scripts/sync-site-home.ps1 -Check`), which runs in parallel with the module tests; and, after the module tests, Build & Validate (`dotnet test forge/Forge.sln` with coverage, `nuke --type docker --dry-run true` and a docs-template build) |
-| Release | The `release.yml` workflow (manual) or a pushed `v*` tag (`release-tag.yml`). See `documentation/docs/releases.md` |
+| Release | The `release.yml` workflow, run manually or by a pushed `v*` tag. See `documentation/docs/releases.md` |
 
 The `Dockerfile` copies the compiled build from `artifacts/` and needs the `docs-template/` submodule checked out.
 
@@ -225,10 +225,9 @@ The workflows are in `.github/workflows/`; shared steps are in `.github/actions/
 |---|---|
 | `ci.yml` | Pull requests, manual |
 | `build.yml` | Push to `main` that changes more than `documentation/**` and `.github/**`, manual |
-| `release.yml` | Manual |
-| `release-tag.yml` | A pushed `v*` tag |
+| `release.yml` | Manual, a pushed `v*` tag |
 | `docs.yml` | Documentation changes on `main`, manual, repository dispatch |
-| `module-tests.yml` | Called by `ci.yml`, `release.yml` and `release-tag.yml` |
+| `module-tests.yml` | Called by `ci.yml` and `release.yml` |
 | `claude-code-review.yml` | Pull requests |
 
 Builds read `GITHUB_TOKEN` and the parameters `RegistryToken` and `NotificationsWebHookUrl` from the environment. The workflows pass them from repository secrets.

@@ -158,10 +158,9 @@ The workflows are in `.github/workflows/`. [CI/CD](../ci-cd.md) describes what e
 |---|---|
 | `ci.yml` (CI) | Pull requests and manual dispatch: module tests, docs check, then build, test and a Docker dry run |
 | `build.yml` (Build) | Pushes to `main` and manual dispatch |
-| `release.yml` (Release) | Manual dispatch |
-| `release-tag.yml` (Release-from-Tag) | A pushed `v*` tag |
+| `release.yml` (Release) | Manual dispatch and a pushed `v*` tag |
 | `docs.yml` (Docs) | Pushes to `main` that change the documentation, manual dispatch and a repository dispatch event |
-| `module-tests.yml` (Module Tests) | Called by `ci.yml`, `release.yml` and `release-tag.yml` |
+| `module-tests.yml` (Module Tests) | Called by `ci.yml` and `release.yml` |
 | `claude-code-review.yml` | Pull requests |
 
 Canonical contract (build command): [design/20-contract.md](https://github.com/The-Running-Dev/Docker-BuildAgent/blob/main/design/20-contract.md)
