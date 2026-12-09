@@ -164,6 +164,8 @@ public sealed class FakeSinkPublisher : IVersionedSinkPublisher
 
     public ReleaseSink Sink { get; }
 
+    public string Destination => $"dest-{Sink}";
+
     public bool ShouldFail { get; set; }
 
     public bool WasCalled { get; private set; }

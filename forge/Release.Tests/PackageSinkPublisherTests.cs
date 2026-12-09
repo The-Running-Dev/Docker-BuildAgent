@@ -40,6 +40,16 @@ public sealed class PackageSinkPublisherTests : IDisposable
         Assert.Equal(PackageContentHash.Compute(_package), Publisher(new FakeCommandRunner(), Respond(HttpStatusCode.NotFound)).BuiltIdentity);
     }
 
+    // The release log names the feed and the package, never the API key.
+    [Fact]
+    public void Destination_NamesTheFeedAndPackage_WithoutTheApiKey()
+    {
+        var destination = Publisher(new FakeCommandRunner(), Respond(HttpStatusCode.NotFound)).Destination;
+
+        Assert.Equal("nuget.org (BuildAgent.Tool 2.1.0-RC1)", destination);
+        Assert.DoesNotContain(ApiKey, destination);
+    }
+
     [Fact]
     public async Task FindPublished_HashesTheFeedsCopy_AndIgnoresTheFeedsSignature()
     {
