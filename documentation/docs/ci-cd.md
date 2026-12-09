@@ -279,53 +279,57 @@ jobs:
 
 ## Changelog Generation
 
-This workflow generates a changelog from Git commit history using the Forge build system. It can be configured to generate complete history or changes since a specific tag.
+`build forge --change-log-source releases` writes one section per version tag, newest first, after
+a `## Unreleased` section for the commits since the last tag. It rewrites only the block between
+`<!-- forge:changelog:start -->` and `<!-- forge:changelog:end -->`, so a title and text you write
+around the block stay, and the same history always gives the same file. That makes it safe to run
+on every build of the page or package that shows the changelog, with nothing committed back. The
+`releases` mode and `--change-log-file` need version 2.4.0 or later.
+
+This job regenerates `docs/CHANGELOG.md` before a documentation site is built:
 
 ```yaml
-name: Changelog-Generation
+name: Docs
 on:
-  workflow_dispatch:
-    inputs:
-      changelog_source:
-        description: 'Changelog source (all, tag name, or leave empty for since last tag)'
-        required: false
-        default: ''
-        type: string
   push:
     branches:
       - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
 
 jobs:
-  Generate-Changelog:
+  Build-Docs:
     runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/the-running-dev/build-agent:latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
         with:
+          # Every commit and every tag: a shallow clone has no tags, so it gives one section
           fetch-depth: 0
 
-      - name: Generate Changelog
-        run: |
-          if [ -n "${{ github.event.inputs.changelog_source }}" ]; then
-            build forge --change-log-source "${{ github.event.inputs.changelog_source }}"
-          else
-            build forge --target GenerateChangeLog
-          fi
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Regenerate Changelog
+        uses: The-Running-Dev/Docker-BuildAgent@v2.4.0
+        with:
+          type: forge
+          args: --change-log-source releases --change-log-file docs/CHANGELOG.md
 
-      - name: Commit Changelog
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add CHANGELOG.md
-          git diff --staged --quiet || git commit -m "Update changelog"
-          git push
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Build and publish the site from here; it reads docs/CHANGELOG.md as it is now.
 ```
+
+The first run adds the markers after the file's `# ` title, or creates the file when there is
+none. Text you keep outside the markers is never touched. Only tags that look like versions
+(`v1.2.0`, `1.2`, `v2.0.0-rc1`) make sections; any other tag is ignored.
+
+To keep a committed `CHANGELOG.md` instead, run the same build locally before you tag a release and
+commit the result with the release:
+
+```bash
+build-agent build forge --change-log-source releases
+```
+
+Do not have a workflow commit the file to a protected branch: the push is refused, and a commit made
+by the workflow's token starts no further workflows.
 
 ## Custom Build
 
