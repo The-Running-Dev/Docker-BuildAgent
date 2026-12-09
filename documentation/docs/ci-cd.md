@@ -14,10 +14,9 @@ overview.
 |---|---|---|---|
 | **CI** | `ci.yml` | Pull requests and manual runs | Nothing |
 | **Build** | `build.yml` | Pushes to `main` (except changes only under `documentation/**` or `.github/**`) and manual runs | `latest` image, on a push only |
-| **Release** | `release.yml` | Manual runs | Versioned image, `latest` and a GitHub release |
-| **Release-from-Tag** | `release-tag.yml` | Pushes of a `v*` tag | Versioned image, `latest` and a GitHub release |
+| **Release** | `release.yml` | Manual runs and pushes of a `v*` tag | Versioned image, `latest` and a GitHub release |
 | **Docs** | `docs.yml` | Pushes to `main` that change `documentation/**`, `docs-template` or `scripts/setup-docs-submodule.ps1`; a repository dispatch of type `Update-Documentation`; manual runs | The documentation site, to GitHub Pages |
-| **Module Tests** | `module-tests.yml` | Called by CI, Release and Release-from-Tag; it has no trigger of its own | Nothing |
+| **Module Tests** | `module-tests.yml` | Called by CI and Release; it has no trigger of its own | Nothing |
 | **Claude Code Review** | `claude-code-review.yml` | Pull requests when opened, updated, marked ready for review or reopened, except Dependabot's | Nothing; posts review comments on the pull request |
 
 CI does not run on pushes to feature branches: open a pull request, or run it manually.
@@ -53,30 +52,30 @@ release. A manual run of Build does the tests and the dry run only; it does not 
 When a push to `main` changes files under `documentation/`, Build also dispatches
 `Update-Documentation`, which Docs listens for.
 
-### Release and Release-from-Tag
+### Release
 
-Both run the Module Tests workflow and the test projects, then publish through the
+It runs the Module Tests workflow and the test projects, then publish through the
 `publish-release` action (`.github/actions/publish-release`), which logs in to ghcr.io and to
 nuget.org and runs the release entry point `forge/Publish`, and finally dispatch
 `Update-Documentation`. The release job runs in the `release` environment and reads the secrets
 `REGISTRY_TOKEN` and `PSGALLERY_API_KEY` and the variable `NUGET_USER`. nuget.org is reached
 through Trusted Publishing: the job's OIDC token (`id-token: write`) is exchanged for an API key
-that lasts one hour. Release is started by hand; Release-from-Tag starts when a `v*` tag is
-pushed. See [Release Management](releases.md) for versions, pre-releases and what a release
+that lasts one hour. Release is started by hand, or by pushing a `v*` tag, which releases the
+version the tag names; both triggers are in `release.yml`, so nuget.org needs one trusted
+publishing policy. See [Release Management](releases.md) for versions, pre-releases and what a release
 contains.
 
 ### One publisher at a time
 
-Build, Release and Release-from-Tag share one concurrency group, `buildagent-publish`, with
-`cancel-in-progress: false`. At most one of them runs at a time, and a run already in progress
+Build and Release share one concurrency group, `buildagent-publish`, with
+`cancel-in-progress: false`. At most one run of either publishes at a time, and a run already in progress
 always finishes. GitHub keeps only one pending run per group, so a newer pending run replaces an
 older one: if a queued release disappears, run it again.
 
 ### Module Tests
 
 Module Tests runs the PowerShell module's Pester tests on `windows-latest` under Windows
-PowerShell 5.1 and PowerShell 7. Both must pass: CI, Release and Release-from-Tag each depend on
-it. `docker` is mocked, so a Windows runner is enough.
+PowerShell 5.1 and PowerShell 7. Both must pass: CI and Release each depend on it. `docker` is mocked, so a Windows runner is enough.
 
 ### Docs
 
@@ -101,8 +100,8 @@ Dependabot pull requests run without repository secrets. CI's dry run gets place
 token is not used. Claude Code Review skips them, which satisfies its required check.
 
 Each workflow grants its token only the permissions it needs: CI reads contents and writes check
-runs and the coverage comment; only the publishing workflows (Build, Release, Release-from-Tag)
-write packages and contents.
+runs and the coverage comment; only the publishing workflows (Build and Release) write packages
+and contents.
 
 ---
 

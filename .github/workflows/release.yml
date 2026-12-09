@@ -1,15 +1,25 @@
-# Manual Release Workflow
+# Release Workflow
 #
-# Releases the commit it is dispatched on through forge/Publish (design/10-design.md, control
-# flow 2). The version's core always comes from GitVersion; a manually supplied version is not
-# honoured (I5), so the `version` input fails the run rather than being silently ignored. A
-# pre-release label (letters and digits, e.g. rc1) makes the release 2.1.0-rc1: published to
-# every sink and marked as a pre-release on GitHub, and it never moves the image's `latest`.
+# Releases through forge/Publish (design/10-design.md, control flow 2), started either way:
+#
+#   - By hand (workflow_dispatch): releases the commit it is dispatched on. The version's core
+#     always comes from GitVersion; a manually supplied version is not honoured (I5), so the
+#     `version` input fails the run rather than being silently ignored. A pre-release label
+#     (letters and digits, e.g. rc1) makes the release 2.1.0-rc1.
+#   - By a pushed version tag (push of v*): releases the commit the tag points at. The tag names
+#     the version, so it must be one GitVersion would accept and that no other commit or release
+#     holds; a tag with nothing else holding its version is a release this run makes from that
+#     tag (I5). Tag format: v<MAJOR>.<MINOR>.<PATCH>, optionally with a pre-release label of
+#     letters and digits (v2.1.0-rc1). Dotted or hyphenated labels (v2.1.0-rc.1) are refused: the
+#     PowerShell Gallery cannot hold them.
+#
+# A pre-release is published to every sink and marked as a pre-release on GitHub, and it never
+# moves the image's `latest`. Both triggers live in this one file so that nuget.org needs a single
+# trusted publishing policy (workflow file release.yml, environment release).
 #
 # Usage:
-#   1. Go to the Actions tab in GitHub
-#   2. Select the "Release" workflow
-#   3. Click "Run workflow", optionally giving a pre-release label
+#   - Actions tab > "Release" > "Run workflow", optionally giving a pre-release label, or
+#   - git tag v2.1.0 && git push origin v2.1.0
 #
 # The workflow will:
 #   - Run the module tests and every forge test project
@@ -21,11 +31,14 @@
 #
 # Secrets: REGISTRY_TOKEN and PSGALLERY_API_KEY (in the `release` environment or the repository),
 # and the variable NUGET_USER: nuget.org is reached through Trusted Publishing (OIDC), with no stored
-# key. A failed run is resumed by re-running it for the same commit.
+# key. A failed run is resumed by re-running it.
 
 name: Release
 
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       version:
@@ -43,8 +56,8 @@ permissions:
   checks: write
   id-token: write # NuGet Trusted Publishing exchanges the OIDC token for a one-hour API key
 
-# I13/S3.11: one CI concurrency group spans every publishing workflow (Build, Release,
-# Release-from-Tag) so at most one run publishes at a time. cancel-in-progress: false means a
+# I13/S3.11: one CI concurrency group spans every publishing workflow (Build and Release) so at
+# most one run publishes at a time. cancel-in-progress: false means a
 # publish already in flight always finishes, never pre-empted. GitHub holds at most ONE pending
 # run per group, though: a newer run cancels the older pending one, so a queued release can be
 # superseded and must then be re-dispatched.
@@ -59,7 +72,7 @@ jobs:
 
   Release:
     needs: ModuleTests
-    name: Release
+    name: ${{ github.event_name == 'push' && 'Release from Tag' || 'Release' }}
     runs-on: ubuntu-latest
     environment: release
 
@@ -83,12 +96,14 @@ jobs:
       - name: Reject Unsupported Version Input
         if: ${{ github.event.inputs.version != '' }}
         run: |
-          echo "::error::The version input is not supported; the release version comes from GitVersion. Re-run with it empty, or push a version tag to use Release-from-Tag."
+          echo "::error::The version input is not supported; the release version comes from GitVersion. Re-run with it empty, or push a version tag (v<version>) to release that version."
           exit 1
 
+      # A pushed tag names the version; a manual run takes it from GitVersion plus the label.
       - name: Publish Release
         uses: ./.github/actions/publish-release
         with:
+          tag: ${{ github.event_name == 'push' && github.ref_name || '' }}
           label: ${{ github.event.inputs.prerelease-label }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           registry-token: ${{ secrets.REGISTRY_TOKEN }}

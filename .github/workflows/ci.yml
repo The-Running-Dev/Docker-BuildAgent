@@ -35,8 +35,8 @@
 #
 # Permissions: contents:read, checks:write (test results), pull-requests:write (coverage comment)
 #
-# Publishing is done by build.yml (a push to main) and by release.yml and release-tag.yml
-# (releases); see documentation/docs/ci-cd.md and documentation/docs/releases.md.
+# Publishing is done by build.yml (a push to main) and by release.yml (releases, by hand or from
+# a pushed v* tag); see documentation/docs/ci-cd.md and documentation/docs/releases.md.
 #
 name: CI
 

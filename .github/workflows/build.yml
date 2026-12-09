@@ -3,8 +3,7 @@
 #
 # Builds and publishes the `latest` Docker image on every push to main. It writes no versioned
 # tag, no GitHub release and no git tag: a push to main moves `latest` and nothing else
-# (design/20-contract.md I15). Versioned images and releases come only from release.yml and
-# release-tag.yml.
+# (design/20-contract.md I15). Versioned images and releases come only from release.yml.
 #
 # Triggers:
 #   - Push to main, unless the push changes only documentation/** and .github/**
@@ -19,8 +18,8 @@
 #   6. On a push to main only: if the commit changed files under documentation/, dispatch
 #      Update-Documentation, which docs.yml listens for
 #
-# Concurrency: shares the buildagent-publish group with release.yml and release-tag.yml, so only
-# one publisher runs at a time (see the concurrency block below).
+# Concurrency: shares the buildagent-publish group with release.yml, so only one publisher runs
+# at a time (see the concurrency block below).
 #
 # Environment: GITHUB_TOKEN, RegistryToken, NotificationsWebHookUrl (Discord notification, optional)
 # Permissions: packages:write, contents:write, checks:write
@@ -41,8 +40,8 @@ permissions:
   contents: write
   checks: write
 
-# I13/S3.11: one CI concurrency group spans every publishing workflow (Build, Release,
-# Release-from-Tag) so at most one run publishes at a time. cancel-in-progress: false means a
+# I13/S3.11: one CI concurrency group spans every publishing workflow (Build and Release) so at
+# most one run publishes at a time. cancel-in-progress: false means a
 # publish already in flight always finishes, never pre-empted. GitHub holds at most ONE pending
 # run per group, though: a newer run cancels the older pending one, so a queued release can be
 # superseded and must then be re-dispatched.

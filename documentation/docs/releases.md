@@ -15,8 +15,7 @@ chosen. For what a version promises its users, see [Compatibility and Support](.
 |---|---|---|---|
 | Pull request, or manual run | `ci.yml` (**CI**) | No | No |
 | Push to `main` | `build.yml` (**Build**) | Yes | No |
-| Manual run | `release.yml` (**Release**) | For the highest stable release | Yes |
-| Push of a `v*` tag | `release-tag.yml` (**Release-from-Tag**) | For the highest stable release | Yes |
+| Manual run, or push of a `v*` tag | `release.yml` (**Release**) | For the highest stable release | Yes |
 
 A push to `main` writes no version: it moves `latest` and nothing else. A versioned image tag,
 a `BuildAgent.Tool` package, a `Docker-BuildAgent` module version, a GitHub release and a version
@@ -39,9 +38,10 @@ is never deleted. Pin a version when a build must reproduce.
 - **Does**: runs the tests, then builds and pushes the image as `latest`.
 - **Publishes**: `latest` only. No GitHub release, no versioned tag.
 
-### Release and Release-from-Tag
+### Release
 
-- **Trigger**: a manual run of **Release**, or pushing a `v*` tag, which runs **Release-from-Tag**.
+- **Trigger**: a manual run of **Release**, or pushing a `v*` tag, which releases the version the
+  tag names. Both triggers are in `release.yml`.
 - **Does**: runs the module tests and the test projects, then runs the release entry point
   `forge/Publish` through the `publish-release` action (`.github/actions/publish-release`). It
   checks the version, compares the public surface with the previous release, composes the notes,
@@ -56,8 +56,8 @@ is never deleted. Pin a version when a build must reproduce.
   API key that lasts one hour, so no NuGet key is stored. See
   [Setting up publishing](#setting-up-publishing).
 
-The three publishing workflows (Build, Release and Release-from-Tag) share one `buildagent-publish`
-concurrency group. At most one of them publishes at a time and a run already in flight finishes
+The two publishing workflows (Build and Release) share one `buildagent-publish` concurrency
+group. At most one run publishes at a time and a run already in flight finishes
 rather than being cancelled. GitHub keeps only one pending run per group, so a newer queued run
 replaces an older queued one; if your queued release disappears, run it again.
 
@@ -67,9 +67,10 @@ Once per repository, `scripts/Initialize-ReleasePublishing.ps1` sets up what the
 need, through the GitHub CLI. It is safe to re-run: it changes only what differs and ends with a
 table of what is set and what is missing.
 
-1. On nuget.org, open **Trusted Publishing** from your account menu and add two policies, one per
-   workflow file: repository owner `The-Running-Dev`, repository `Docker-BuildAgent`, workflow
-   file `release.yml` (then `release-tag.yml`), environment `release`.
+1. On nuget.org, open **Trusted Publishing** from your account menu and add one policy:
+   repository owner `The-Running-Dev`, repository `Docker-BuildAgent`, workflow file
+   `release.yml`, environment `release`. A policy for `release-tag.yml`, from before both
+   triggers moved into `release.yml`, can be deleted.
 2. On the PowerShell Gallery, create an API key with the glob pattern `Docker-BuildAgent` and the
    scope **Push new packages and package versions**.
 3. Run `scripts/Start-ReleaseSetup.ps1`, which asks for your nuget.org profile name (not your
