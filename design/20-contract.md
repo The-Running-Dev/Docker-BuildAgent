@@ -25,14 +25,10 @@ today. **`[code]`** means a reader may trust it without checking, and cites the
 enforcing declaration. **`[instruction]`** means nothing enforces it yet; a reader
 must check, and the slice that lands the owning module makes it `[code]`.
 
-The `Id` column is also the invariant's design-state unit id, and the rows below are
-the invariant unit set per § *Artifacts of a unit kind*. Ids are permanent and
-sequential; they are never reused, so the numbering may carry gaps. The table is a
-**projected** marked region (`AGENTS.shared.md` § *Marked regions*), rendered by
-`tools/Update-DesignProjection.ps1` from `design/state/invariants/*.md` and
-overwritten on every regeneration — it is not written by hand.
+Ids are permanent and sequential; they are never reused, so the numbering may carry
+gaps. The table is written by hand, and no tool generates or checks it (2026-12-10
+decision).
 
-<!-- invariants:start -->
 | | Statement | Held by | Enforcement | Evidence |
 |---|---|---|---|---|
 | **I1** | **One version, three sinks.** A release stamps exactly one version value into the versioned image tag, the global tool package and the PowerShell module manifest. No sink derives, defaults or increments its own version. Owner: Release pipeline. Enforcement: `[instruction]` | — | instruction | — |
@@ -82,7 +78,6 @@ overwritten on every regeneration — it is not written by hand.
 | **I45** | **Published documentation names nothing the product lacks.** The documentation site, the README and PowerShell help name no path, project, command, parameter, build type or discovery location absent from the tree or the manifest. Owner: Docs check. Enforcement: `[instruction]` | — | instruction | — |
 | **I46** | **One canonical contract per protected surface.** Each protected surface has exactly one canonical contract, and every other document naming that surface names its canonical source. `PSModule.requirements.md` is the PowerShell module's. Owner: Docs check. Enforcement: `[instruction]` | — | instruction | — |
 | **I47** | **The manifest is derived, never authored.** The candidate manifest is generated from declarations in the tree. It is never hand-edited and never committed as the baseline. Owner: Surface model. Enforcement: `[instruction]` | — | instruction | — |
-<!-- invariants:end -->
 
 ---
 
@@ -613,105 +608,6 @@ never becomes a takeover (I31).
 The Updater's own webhook sender answers the same two conditions the same way, through
 its own type; it shares the webhook setting's name with Build types and no code
 (2026-10-03 decision).
-
----
-
-## Design state
-
-This section is the contract side of the design-state mechanism
-(`AGENTS.shared.md` § *Design state*). `tools/Test-DesignState.ps1` parses the two
-tables below and compares them against its own hard-coded lists. That restatement is
-deliberate and is the one sanctioned exception to *Single ownership*: the comparison
-has no meaning unless both sides are written independently. A table here that the
-checker cannot read is `ContractListUnreadable` — the class it feeds is then
-**uncomputed, never clean**.
-
-### Artifacts of a unit kind
-
-Which files in this checkout a unit record of each kind is expected to exist for.
-`GlobDisagreement` compares the file set this table resolves to against the set the
-checker enumerates — never the pattern text. A pattern is repository-relative and
-wildcards its final segment only. An exclusion carrying a wildcard is matched against
-the basename; one without is an exact repository-relative path.
-
-| Kind | Glob | Excluded |
-|---|---|---|
-| command | `skills/*/SKILL.md` | — |
-| script | `tools/*.ps1` | `*.Tests.ps1` |
-| document | `design/*.md`, `templates/design/*.md`, `*.md`, `.github/ISSUE_TEMPLATE/*.md`, `codex/PROFILES.md` | `design/FROZEN.md`, `CLAUDE.md` |
-| invariant | not a tree path | — |
-
-The `invariant` row carries no pattern in either cell and drops out of the parse for
-that reason, not by being named. Its unit set is § *Invariants* above, read as rows of
-the form `| **I<n>** | … |` — which is why the invariants are stated as tables with a
-sequential `I<n>` id rather than as prose with a domain-qualified one. An invariant
-added outside that row shape is not in the unit set, and its absence is reported by
-nothing at all.
-
-The `command` and `script` rows resolve to no files. This repository holds no skills
-and no copy of the AgentKit tools, which run from the machine-wide kit checkout. The
-rows stay because the checker enumerates both kinds, and a kind it enumerates with no
-row here is a `GlobDisagreement` even when both sides are empty. There are no
-`component` artifacts in this repository, and the checker enumerates no kind by that
-name.
-
-### The divergence classes
-
-What the checker may report, and what each report obliges the caller to do. Exit 0 is
-clean, exit 1 is findings, exit 2 is could-not-evaluate. Exit 2 outranks exit 1.
-
-**Blocking.** A finding of any class below fails the check.
-
-| Class | Raised when | Caller sees |
-|---|---|---|
-| `UnresolvedId` | A record field names an id that has no record | The naming field and the missing id |
-| `AnchorMissing` | A record's anchor names a path that does not exist in the tree | The pointer field and its value |
-| `OwnerMismatch` | A surface's declared owner is not among the units exposing it | The declared owner and the units that expose it |
-| `UnrecordedArtifact` | A file matched by § *Artifacts of a unit kind*, or an invariant in § *Invariants*, has no record | The artifact and the kind it was expected to be recorded as |
-| `ProjectionStale` | A projected marked region does not match what the projector renders | The region and the file holding it |
-| `RegionMalformed` | A marked region's start and end markers are missing, unpaired or crossed | The malformed region |
-| `IdCollision` | Two records claim the same id | The id and both records |
-| `DecisionAnchorAmbiguous` | A decision's anchor resolves to more than one place | The decision and the candidates |
-| `LogEntryUnrecorded` | A decision log entry has no decision record behind it | The unrecorded entry |
-| `EnforcementUnevidenced` | An invariant claims an enforcement its evidence does not support | The invariant and the claimed enforcement |
-| `ClosureOverBudget` | A closure exceeds the 16,384-byte ceiling | The byte count, the ceiling and the largest contributor |
-| `ClassListDisagreement` | This section and the checker's own class lists differ | The class and which side holds it |
-| `GlobDisagreement` | § *Artifacts of a unit kind* and the checker's enumerators resolve to different file sets | The kind and the files one side has that the other does not |
-
-**Reported, never blocking.** These record a divergence the check is not entitled to
-fail on, because the authority they compare against is outside the checkout.
-
-| Class | Raised when | Why it never blocks |
-|---|---|---|
-| `MirrorStale` | A `WorkRef` mirror is older than the commit it was taken at | GitHub is the authority; a stale mirror is expected in a checkout with no network |
-| `WorkStateDivergence` | A mirrored work item disagrees with its record | Same authority; the mirror is not evidence of work state |
-| `PinAncestry` | A pin does not sit on the ancestry it claims | The claim may be true and the checkout shallow |
-| `SemanticDisagreement` | A record's prose contradicts what it points at | No mechanical check decides this; a reading raises it |
-
-**Could not evaluate.** Not findings. Each names a check the run could not perform, so
-the classes it feeds are uncomputed. Any entry here makes the run exit 2, and a run
-that exits 2 has not established that the corpus is clean.
-
-| `DesignStateFailure` | Raised when | Caller does |
-|---|---|---|
-| `StateSetAbsent` | `design/state/` does not exist | Treat every class as uncomputed |
-| `RecordUnparseable` | A record cannot be read as a record | Fix the record; do not read its absence as clean |
-| `TrackerUnavailable` | The tracker could not be reached | Treat mirror-derived classes as uncomputed |
-| `ShallowCheckout` | History needed for ancestry is not present | Treat `PinAncestry` as uncomputed |
-| `ProjectorFailed` | The projector did not run to completion | Treat `ProjectionStale` as uncomputed |
-| `ContractListUnreadable` | A table this section owns could not be parsed | Treat the class it feeds as uncomputed |
-
-### The freeze
-
-`design/FROZEN.md` downgrades every blocking class to reported for the duration of the
-freeze: the classes are still computed and still reported, and the run no longer exits
-1 on them. It does not touch exit 2 — a could-not-evaluate entry fails a frozen run
-exactly as it fails an unfrozen one, because a freeze suspends a judgement, not the
-ability to make one.
-
-A freeze file states `Frozen because:` and `Lifts when:`, and the run reproduces both
-verbatim alongside the count of records in scope, so the report says on whose authority
-the downgrade happened and what ends it.
 
 ---
 

@@ -36,6 +36,8 @@ named in the lines below. Where a slice landed with a stated gap, the gap is in 
 ### S1 — The public surface, derived and compared
 #27, PR #49, merged 2026-09-21. The surface model, manifest derivation and comparison are in `forge/Surface`. The issue closed with S1.11 unticked: nothing outside `forge/Surface` uses `SurfaceGate`, and no workflow attaches the manifest asset or runs the gate, so no release is yet stopped by it.
 
+*Correction, 2026-12-10 (#125):* S1.11 has since been delivered by the release entry point (2026-10-06 decision). `forge/Publish` runs `SurfaceGate` against the highest published release's `surface-manifest.json` before any sink is written, and every release from v2.0.0 carries that asset. The line above is kept as it was written.
+
 ### S2 — Update a running container, or refuse without touching it
 #28, PRs #50 and #51, merged 2026-09-24. The Updater is in `forge/Update`. S2.14 and S2.15 could not be honored as worded (2026-09-21 entry in `90-decisions.md`). Live-daemon behaviour on Windows is the stated gap of S2.23.
 
@@ -86,24 +88,20 @@ JSON-emitting invocation are three different public surfaces. Until one is chose
 the single-validator invariant across the language boundary, and S6 deliberately omits that
 criterion.
 
-**Resume safety and claim atomicity (U-6, U-7).** Nothing in a claim proves an existing sink
-artifact came from that claim, and the check-then-create window permits two drafts. S3's resume and
-`latest`-ordering criteria are withdrawn rather than written against an assumed answer.
-
-**The `latest` move's position in the publish order (U-9).** `10-design.md` § Control flow 2 moves
-`latest` before the last fallible step, which contradicts I4. One of the two has to give, and
-that is an adjudication, not a slice.
-
-**The Updater's dependency on Notifications (U-8).** The tool is declared to share no Build-types
-code while Notifications is declared to live inside Build types. S4's notification criterion is
-withdrawn until the boundary is settled.
+**Resume safety, claim atomicity, the `latest` move and the Updater's notifier (U-6, U-7, U-9,
+U-8).** Resolved by the 2026-10-03 decisions: the claim records each artifact's identity and a
+resume skips a sink only on a match, the claim starts with an atomic git ref, `latest` moves last,
+and the Updater owns its webhook notifier and depends on no Build-types code. The code holds all
+four: `SinkArtifactMismatch` in `forge/Release`, the `refs/release-claims/` ref in
+`GitHubReleaseClaimStore`, `ImageLatestTagPublisher` run after the release is published, and
+`forge/Update/UpdateNotifier.cs`.
 
 **The unsupported container shape list (U-10).** Resolved by the 2026-10-06 decision on
 unreproduced settings: beyond anonymous volumes and legacy container links, the update refuses
 every setting the replacement does not carry over, and carries the logging configuration over.
 
 **The wrapper's and NUKE's own parameters on the surface (U-15).** The build wrapper's
-parameters and the `ChangeLogSource` field are documented but derived into no manifest item, so
+parameters and the `ChangeLogSource` and `ChangeLogFile` fields are documented but derived into no manifest item, so
 no slice can protect them or clear the docs check's recorded findings until U-15 is decided.
 
 **Recovering prior-container residue.** The contract's tool surface has `update --clear-lock` and no
