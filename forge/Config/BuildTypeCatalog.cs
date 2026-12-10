@@ -8,10 +8,7 @@ namespace Config;
 /// <summary>
 /// The closed five-value `buildType` set (I29, declared at scripts/nuke/build.ps1's `$type`
 /// ValidateSet) and each type's backing `*Params` class for key/value validation. `node-template`
-/// is an accepted build type with no backing class (design/30-slices.md § S6, Withdrawn — the
-/// PowerShell-only node-template flow has no `*Params` class today, and giving it one is outside
-/// this slice's Touches list); a project file for it has an empty known-parameter set, so any
-/// `parameters:` key it declares is <see cref="ConfigErrorCode.UnknownKey"/>.
+/// is backed by <see cref="NodeTemplateParams"/> (design/30-slices.md § S14).
 /// </summary>
 internal static class BuildTypeCatalog
 {
@@ -34,7 +31,7 @@ internal static class BuildTypeCatalog
                 paramsType = typeof(NodeInDockerParams);
                 return true;
             case "node-template":
-                paramsType = null;
+                paramsType = typeof(NodeTemplateParams);
                 return true;
             case "forge":
                 paramsType = typeof(ForgeParams);

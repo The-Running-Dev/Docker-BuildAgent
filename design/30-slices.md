@@ -30,7 +30,7 @@ project file and then hand the resolved values to the existing PowerShell steps 
 the language boundary U-5 was about. The three are independent of each other.
 
 ## S14 — The docs-site build reads the project's configuration file
-Status: todo
+Status: done
 Delivers: A project that builds its documentation site from the template can keep the site's
 settings — which folder, which package manager, which template — in its project configuration file
 like every other build type, and a mistake in that file is reported in full before anything is

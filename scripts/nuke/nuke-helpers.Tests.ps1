@@ -98,4 +98,24 @@ Describe 'build.ps1' {
 
         $insideFunctions | Should -BeNullOrEmpty
     }
+
+    # S14.7: the configuration file is read once, by Forge; neither script parses it.
+    It '<Name> parses no project configuration file' -TestCases @(
+        @{ Name = 'build.ps1' }
+        @{ Name = 'node-template.ps1' }
+    ) {
+        param($Name)
+        $text = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot $Name)
+
+        $text | Should -Not -Match 'buildagent\.(yml|yaml|json)'
+        $text | Should -Not -Match 'ConvertFrom-(Json|Yaml)'
+    }
+
+    # S14: node-template goes through Forge like every other type, so the file is validated first.
+    It 'routes node-template through Invoke-Forge' {
+        $text = Get-Content -Raw -LiteralPath $script:BuildScriptPath
+
+        $text | Should -Not -Match 'Invoke-NodeTemplateBuild'
+        $text | Should -Match 'Invoke-Forge'
+    }
 }

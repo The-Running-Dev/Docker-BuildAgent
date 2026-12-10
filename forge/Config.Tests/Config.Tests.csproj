@@ -31,6 +31,7 @@
     <ProjectReference Include="..\Node\Node.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\NodeInDocker\NodeInDocker.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Forge\Forge.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\NodeTemplate\NodeTemplate.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
 </Project>

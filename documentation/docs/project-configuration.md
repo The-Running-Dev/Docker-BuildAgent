@@ -55,9 +55,6 @@ Rules for the document:
   `DockerFile` is `docker-file`, `CreateGitHubRelease` is `create-git-hub-release`. The names are
   the same ones the command line takes. See [Parameters](./parameters.md) for each build type's
   list and defaults.
-- `node-template` has no parameters of its own, so any key under `parameters` for that type is
-  rejected. The `node-template` build runs through its own PowerShell flow and does not read or
-  validate the file today, so a file for it has no effect on that build.
 - YAML anchors, aliases, several documents in one file, and keys that are not strings are
   rejected.
 - A value must fit its parameter: a boolean parameter takes `true` or `false`, a list parameter

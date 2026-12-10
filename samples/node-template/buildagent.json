@@ -1,4 +1,11 @@
 {
   "schemaVersion": 1,
-  "buildType": "node-template"
+  "buildType": "node-template",
+  "parameters": {
+    "repository-url": "https://github.com/example/my-project.git",
+    "app-dir": "documentation",
+    "package-manager": "npm",
+    "is-production": true,
+    "notifications": false
+  }
 }

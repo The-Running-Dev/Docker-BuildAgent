@@ -38,8 +38,8 @@ Available types: `docker`, `node`, `node-in-docker`, `node-template`, `forge`
 
 Every build runs in the image, and every build mounts the project at `/workspace`.
 
-The flags, environment variables and configuration keys of `docker`, `node`, `node-in-docker` and
-`forge` are in [Parameters](./parameters.md), one table per type; `node-template` has no table. The order each type runs its steps in is in
+The flags, environment variables and configuration keys of every type are in [Parameters](./parameters.md),
+one table per type. The order each type runs its steps in is in
 [Targets](./targets.md). What a failed build returns is in [Exit Codes](./exit-codes.md).
 
 Files that a build reads live in the `.build` directory of the project:
@@ -48,7 +48,7 @@ Files that a build reads live in the `.build` directory of the project:
 |---|---|---|
 | `.build/.build.scripts` | `node`, `node-in-docker` | The commands that build the application, one per line |
 | `.build/.build.copy` | `node`, `node-in-docker` | The files to copy to the artifacts directory |
-| `.build/.build.env.map` | every type but `node-template` | The variables the build needs and where each value comes from |
+| `.build/.build.env.map` | every type | The variables the build needs and where each value comes from |
 | `.build/.app.env.map` | `node`, `node-in-docker` | The variables written to the application's `.env` file |
 
 A map line is `Name=const:value` for a fixed value or `Name=env:VARIABLE` for a value read from the environment.
@@ -206,17 +206,12 @@ What it does:
 - Runs `template-setup.ps1` in the working directory if it exists there, then deletes it
 - Detects the package manager as `build node` does, installs dependencies and runs `<package manager> run build:prod`
 
-This type is a PowerShell script. Its options take a single dash, and they are not in [Parameters](./parameters.md).
-
-| Option | Default | Meaning |
-|---|---|---|
-| `-AppDir` | `documentation` | The application directory, relative to the working directory |
-| `-WorkingDir` | the current directory | The project root |
-| `-NodeTemplateRepositoryUrl` | `https://github.com/The-Running-Dev/Docusaurus-Template.git` | The template repository |
-| `-NodeTemplateDirPath` | `/node-template` | Where the template is cloned. An existing directory there is removed first. |
-| `-PackageManager` | detected | `npm`, `pnpm` or `yarn` |
-| `-SkipInstall` | off | Skips the dependency install |
-| `-IsProduction` | on | Runs `build:prod`. Pass `-IsProduction:$false` to skip it. |
+Its settings are in [Parameters](./parameters.md#node-template): `app-dir` (default `documentation`),
+`package-manager` (detected when not set), `skip-install`, `is-production` (default `true`) and
+`node-template-repository-url`. Like every other type, it reads them from flags, the environment and the
+[project configuration file](./project-configuration.md), and an invalid file ends the build with status 2
+before the template is cloned. The template is cloned into `/node-template`; an existing directory there is
+removed first.
 
 Usage:
 
@@ -224,7 +219,7 @@ Usage:
 docker run \
   -v ./:/workspace \
   -it ghcr.io/the-running-dev/build-agent:latest \
-  build node-template -AppDir documentation
+  build node-template --app-dir documentation
 ```
 
 Examples:
@@ -234,14 +229,17 @@ Examples:
 build node-template
 
 # Custom directory with specific package manager
-build node-template -AppDir docs-ui -PackageManager pnpm
+build node-template --app-dir docs-ui --package-manager pnpm
 
 # Skip install and build for development
-build node-template -SkipInstall -IsProduction:$false
+build node-template --skip-install true --is-production false
 
 # Use custom template repository
-build node-template -NodeTemplateRepositoryUrl https://github.com/my-org/custom-template.git
+build node-template --node-template-repository-url https://github.com/my-org/custom-template.git
 ```
+
+The `build.ps1` spellings from earlier releases still work: `-AppDir`, `-PackageManager`, `-SkipInstall`,
+`-IsProduction:$false` and `-NodeTemplateRepositoryUrl`.
 
 ---
 
@@ -333,7 +331,7 @@ Only the text between the markers is rewritten. The rules are in
 
 ## Behavior Shared by All Types
 
-- Every type but `node-template` first runs `set-environment.ps1` from the project root, when it exists, and adds
+- Every type first runs `set-environment.ps1` from the project root, when it exists, and adds
   `--root` with the working directory unless you pass it.
 - `.build/.build.env.map` is read before any step. The order that decides which value wins when a setting is given
   in several places is in [Project Configuration File](./project-configuration.md#precedence).

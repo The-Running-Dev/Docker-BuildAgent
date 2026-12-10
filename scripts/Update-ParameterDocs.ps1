@@ -47,6 +47,7 @@ $Targets = @(
     @{ Heading = '## Docker';         Params = 'DockerParams';        Source = 'forge/Docker/Docker.cs';              ReadDirectly = @() }
     @{ Heading = '## Node';           Params = 'NodeParams';          Source = 'forge/Node/Node.cs';                  ReadDirectly = @() }
     @{ Heading = '## Node in Docker'; Params = 'NodeInDockerParams';  Source = 'forge/NodeInDocker/NodeInDocker.cs'; ReadDirectly = @() }
+    @{ Heading = '## Node template';  Params = 'NodeTemplateParams';  Source = 'forge/NodeTemplate/NodeTemplate.cs'; ReadDirectly = @() }
 )
 
 # Parameters NUKE itself supplies to every build type (not declared in this repository's sources).
