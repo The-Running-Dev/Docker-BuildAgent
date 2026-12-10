@@ -39,8 +39,9 @@ Import-Module (Join-Path $PSScriptRoot 'nuke-helpers.psm1') -Force
 # Define file paths and setup variables
 $templateSetupFile = "template-setup.ps1"
 $templateSetupFilePath = Join-Path $workingDir $templateSetupFile
-$templateBuildFile = "template-build.ps1"
-$templateBuildFilePath = Join-Path $workingDir $templateBuildFile
+# The template's dev-server launcher. It is template-run.ps1; template branches from before the
+# rename still call it template-build.ps1. It is never run here, only named once the build is done.
+$templateRunFiles = @("template-run.ps1", "template-build.ps1")
 
 $appDirPath = Join-Path $workingDir $appDir
 
@@ -184,8 +185,13 @@ else {
 }
 Write-Host ""
 
-if (Test-Path $templateBuildFilePath) {
-    Write-Host "[INFO] Run: $templateBuildFilePath for Local Build" -ForegroundColor White
+$templateRunFilePath = $templateRunFiles |
+    ForEach-Object { Join-Path $workingDir $_ } |
+    Where-Object { Test-Path $_ } |
+    Select-Object -First 1
+
+if ($templateRunFilePath) {
+    Write-Host "[INFO] Start the dev server: $templateRunFilePath" -ForegroundColor White
 }
 #endregion
 

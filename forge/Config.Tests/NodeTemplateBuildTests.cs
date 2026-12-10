@@ -293,7 +293,7 @@ public sealed class NodeTemplateBuildTests : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(_root, "documentation"));
         File.WriteAllText(Path.Combine(_root, "documentation", "keep.txt"), "from-project\n");
-        File.WriteAllText(Path.Combine(_root, "template-build.ps1"), "# local build\n");
+        File.WriteAllText(Path.Combine(_root, "template-run.ps1"), "# dev server\n");
 
         var (exitCode, output) = RunBuild("--node-template-repository-url", TemplateUrl + "#alt");
         AssertSucceeded((exitCode, output));
@@ -303,7 +303,27 @@ public sealed class NodeTemplateBuildTests : IDisposable
         Assert.Equal("from-project\n", File.ReadAllText(Path.Combine(appDir, "keep.txt")));
         Assert.False(File.Exists(Path.Combine(_root, "template-setup.ps1")), "template-setup.ps1 was not removed");
         Assert.Equal(new[] { "setup", "npm install @ documentation", "npm run build:prod @ documentation" }, Calls);
-        Assert.Contains("template-build.ps1 for Local Build", output, StringComparison.Ordinal);
+        Assert.Contains("[INFO] Start the dev server: " + Path.Combine(_root, "template-run.ps1"), output, StringComparison.Ordinal);
+    }
+
+    // The launcher was template-build.ps1 before the template renamed it; an older template branch still has
+    // that name, so it is named when template-run.ps1 is absent, and template-run.ps1 wins when both exist.
+    [Theory]
+    [InlineData(new[] { "template-build.ps1" }, "template-build.ps1")]
+    [InlineData(new[] { "template-run.ps1", "template-build.ps1" }, "template-run.ps1")]
+    public void DevServerHint_NamesTheLauncher_PreferringTheNewName(string[] present, string named)
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "documentation"));
+        foreach (var file in present)
+        {
+            File.WriteAllText(Path.Combine(_root, file), "# dev server\n");
+        }
+
+        var (exitCode, output) = RunBuild();
+        AssertSucceeded((exitCode, output));
+
+        Assert.Contains("[INFO] Start the dev server: " + Path.Combine(_root, named), output, StringComparison.Ordinal);
+        Assert.DoesNotContain("for Local Build", output, StringComparison.Ordinal);
     }
 
     // S14.6 — a failing step's status is the build's status.
