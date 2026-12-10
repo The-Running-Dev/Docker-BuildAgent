@@ -13,7 +13,7 @@ namespace Release;
 /// <summary>
 /// Assembles a release's notes (design/10-design.md, control flow 2, step 4): the authored notes
 /// for the version when the repository has them, otherwise the commit subjects since the previous
-/// release, with the breaking changes and deprecations the surface comparison detected inserted
+/// release that <see cref="ReleaseNotesSkipFilter"/> keeps, with the breaking changes and deprecations the surface comparison detected inserted
 /// into their sections. An empty section carries an explicit "None.". A section heading missing
 /// from authored notes is not added: <see cref="ReleaseNotesValidator"/> then refuses the notes.
 /// </summary>

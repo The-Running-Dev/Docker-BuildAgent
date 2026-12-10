@@ -79,7 +79,10 @@ try
 
     var notes = ReleaseNotesComposer.Compose(
         ReleaseNotesComposer.ReadAuthored(root, version, repository, commit),
-        await CommitSubjectsAsync(runner, version),
+        await ReleaseNotesSkipFilter.FilterAsync(
+            await CommitSubjectsAsync(runner, version),
+            new GitHubPullRequestBodySource(owner, repo, githubToken),
+            warning => Console.WriteLine($"::warning::{warning}")),
         gate.Comparison);
 
     var imagePublisher = await ImageVersionedTagPublisher.BuildAsync(image, version, root, work, runner);
@@ -158,7 +161,7 @@ static string RequiredEnvironment(string name) =>
         : throw new ArgumentException($"{name} is not set.");
 
 // The subjects of the commits since the previous release tag, oldest first, for notes that have no
-// authored page.
+// authored page. ReleaseNotesSkipFilter then drops those whose pull request ticks "Skip release notes".
 static async Task<IReadOnlyList<string>> CommitSubjectsAsync(ICommandRunner runner, ReleaseVersion version)
 {
     var previous = await runner.RunAsync("git", new[] { "describe", "--tags", "--abbrev=0", "--match", "v*", "--exclude", version.ToTagString(), "HEAD" });

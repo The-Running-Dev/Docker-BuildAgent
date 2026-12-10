@@ -54,6 +54,7 @@ permissions:
   packages: write
   contents: write
   checks: write
+  pull-requests: read # the generated notes leave out commits whose pull request ticks "Skip release notes"
   id-token: write # NuGet Trusted Publishing exchanges the OIDC token for a one-hour API key
 
 # I13/S3.11: one CI concurrency group spans every publishing workflow (Build and Release) so at
