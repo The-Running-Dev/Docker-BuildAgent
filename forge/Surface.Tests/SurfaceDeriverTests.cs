@@ -29,7 +29,7 @@ public class SurfaceDeriverTests
 
         var manifest = SurfaceDeriver.Derive(root.RootDirectory, "2.0.0");
 
-        Assert.Equal(22, manifest.Items.Count(i => i.Kind == SurfaceItemKind.BuildParameter));
+        Assert.Equal(27, manifest.Items.Count(i => i.Kind == SurfaceItemKind.BuildParameter));
         Assert.Equal(5, manifest.Items.Count(i => i.Kind == SurfaceItemKind.BuildType));
         Assert.Equal(3, manifest.Items.Count(i => i.Kind == SurfaceItemKind.TemplateLocation));
         Assert.Equal(3, manifest.Items.Count(i => i.Kind == SurfaceItemKind.ModuleCommand));

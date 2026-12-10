@@ -22,7 +22,7 @@ Five build types are accepted by `build <type>`: `docker`, `node`, `node-in-dock
 | `node` | `forge/Node/` | Builds a Node.js application and copies the output to the artifacts directory |
 | `node-in-docker` | `forge/NodeInDocker/` | Runs the Node build, then the Docker build |
 | `forge` | `forge/Forge/` | Generates the change log |
-| `node-template` | `scripts/nuke/build.ps1` (no forge project) | Builds a documentation site from a Node template repository |
+| `node-template` | `forge/NodeTemplate/` (runs `scripts/nuke/node-template.ps1`) | Builds a documentation site from a Node template repository |
 
 The parameters of each type are listed in `documentation/docs/parameters.md`, and the types in `documentation/docs/build-types.md`.
 
@@ -81,7 +81,8 @@ Interfaces in `forge/Common/Components/` that add targets to a build type:
 ForgeParams (base parameters)
 ├── DockerParams (container-specific)
 ├── NodeParams (Node.js-specific)
-└── NodeInDockerParams (combined Docker + Node)
+├── NodeInDockerParams (combined Docker + Node)
+└── NodeTemplateParams (documentation site from a template)
 ```
 
 Every public property of a parameter class is a build parameter and a project configuration key, so changing one changes a protected surface. Read the "Build parameters" section of `design/20-contract.md` first.
@@ -171,7 +172,7 @@ docker run --rm -v ./:/workspace ghcr.io/the-running-dev/build-agent:latest buil
 docker run --rm -v ./:/workspace ghcr.io/the-running-dev/build-agent:latest build node-in-docker
 
 # Documentation site from a template
-docker run --rm -v ./:/workspace ghcr.io/the-running-dev/build-agent:latest build node-template -AppDir documentation
+docker run --rm -v ./:/workspace ghcr.io/the-running-dev/build-agent:latest build node-template --app-dir documentation
 
 # Change log generation
 docker run --rm -v ./:/workspace ghcr.io/the-running-dev/build-agent:latest build forge --change-log-source all
@@ -213,7 +214,7 @@ Build the solution first (the local `build.ps1` does this), then run the type th
 ## PowerShell Automation (`scripts/`)
 
 - `scripts/powershell-module/`: the `Docker-BuildAgent` module (`.psm1`, `.psd1`), the Pester tests, and `Update-ModuleParameters.ps1`, which parses `forge/Common/Parameters/*.cs` and writes a `parameters.json` into the module folder. The module does not ship that file today.
-- `scripts/nuke/build.ps1`: the in-image wrapper behind `build <type>`. Its parameters are `-type` (positional, mandatory), `-workingDir`, `-artifactsDir` (the directory of compiled build DLLs, default `/nuke/forge`), the node-template parameters (`-appDir`, `-nodeTemplateRepositoryUrl`, `-nodeTemplateDirPath`, `-skipInstall`, `-packageManager`, `-isProduction`) and the remaining arguments, which pass to the build verbatim.
+- `scripts/nuke/build.ps1`: the in-image wrapper behind `build <type>`. Its parameters are `-type` (positional, mandatory), `-workingDir`, `-artifactsDir` (the directory of compiled build DLLs, default `/nuke/forge`), the node-template parameters (`-appDir`, `-nodeTemplateRepositoryUrl`, `-skipInstall`, `-packageManager`, `-isProduction`, forwarded as build parameters only when given, and `-nodeTemplateDirPath`, the clone location inside the image) and the remaining arguments, which pass to the build verbatim. Every type, `node-template` included, goes through `Invoke-Forge`; `scripts/nuke/node-template.ps1` holds the node-template steps and reads no configuration file.
 - `scripts/nuke/nuke-helpers.psm1`: helper functions used by both build scripts (`Initialize-Build`, `Invoke-DotNetBuild`, `Invoke-Forge`, `Copy-Directory`, `Get-PackageManager`, `Invoke-SafeCommand`, and others). See `documentation/docs/architecture/powershell-helpers.md`.
 - `scripts/nuke/bin/build`: the executable on `PATH` in the image.
 

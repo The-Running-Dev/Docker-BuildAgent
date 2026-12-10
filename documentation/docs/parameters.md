@@ -20,7 +20,7 @@ argument. When one setting is given in several places, the order of precedence i
 
 These tables are generated from the `*Params` classes in `forge/Common/Parameters` and the NUKE `[Parameter]`
 fields in `forge/`. Do not edit them by hand. After a parameter changes, run
-`pwsh scripts/Update-ParameterDocs.ps1`. The script rewrites the four tables and
+`pwsh scripts/Update-ParameterDocs.ps1`. The script rewrites the five tables and
 `pwsh scripts/Update-ParameterDocs.ps1 -Check` reports whether the page is out of date.
 
 In the tables:
@@ -163,6 +163,32 @@ tag. Without it, only `latest`. The release tag is always `v` followed by the ve
 `build node-in-docker` has no `--pre-release` flag. The `pre-release` key is accepted in the project
 configuration file, but nothing in this build type reads it, so its GitHub release is never marked as a
 pre-release. The image always gets both a `latest` tag and a version tag.
+
+## Node template
+
+| Flag | Environment variable | Config key | Default |
+|---|---|---|---|
+| `--notifications` | `Notifications` | `notifications` | `true` |
+| `--force-notifications` | `ForceNotifications` | `force-notifications` | `false` |
+| `--notifications-web-hook-url` | `NotificationsWebHookUrl` | none (secret) | none |
+| `--force-push` | `ForcePush` | `force-push` | `false` |
+| `--dry-run` | `DryRun` | `dry-run` | `false` |
+| `--verbosity` | `Verbosity` | `verbosity` | `Normal` |
+| `--app-dir` | `AppDir` | `app-dir` | `documentation` |
+| `--package-manager` | `PackageManager` | `package-manager` | none |
+| `--skip-install` | `SkipInstall` | `skip-install` | `false` |
+| `--is-production` | `IsProduction` | `is-production` | `true` |
+| `--node-template-repository-url` | `NodeTemplateRepositoryUrl` | `node-template-repository-url` | `https://github.com/The-Running-Dev/Docusaurus-Template.git` |
+| none | none | `config` | set by the build |
+| none | none | `root-directory` | set by the build |
+| none | none | `repository-url` | set by the build |
+| none | none | `version` | set by the build |
+| none | none | `change-log-config` | set by the build |
+
+`build node-template` clones the template into `/node-template`, a location inside the image that is not a
+setting. The `build.ps1` spellings (`-AppDir`, `-PackageManager`, `-SkipInstall`, `-IsProduction`,
+`-NodeTemplateRepositoryUrl`) still work and set the same values; only the ones given are passed on, so the
+project configuration file decides the rest.
 
 ## Example
 

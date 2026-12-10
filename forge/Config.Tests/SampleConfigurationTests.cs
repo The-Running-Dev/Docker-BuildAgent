@@ -33,7 +33,7 @@ public sealed class SampleConfigurationTests : IDisposable
         ["docker"] = typeof(DockerParams),
         ["node"] = typeof(NodeParams),
         ["node-in-docker"] = typeof(NodeInDockerParams),
-        ["node-template"] = null,
+        ["node-template"] = typeof(NodeTemplateParams),
         ["forge"] = typeof(ForgeParams),
     };
 

@@ -35,9 +35,10 @@ public static class BuildInvocation
     /// </summary>
     public static readonly IReadOnlyList<string> ParameterEnvironmentNames = new[]
     {
-        "ArtifactsDir", "ChangeLogFile", "ChangeLogSource", "CreateGitHubRelease", "DockerFile", "DryRun", "ForceNotifications",
-        "ForcePush", "ImageTag", "Notifications", "NotificationsWebHookUrl", "PreRelease", "RegistryToken",
-        "RegistryUrl", "RegistryUser", "TemplatesDir", "Verbosity",
+        "AppDir", "ArtifactsDir", "ChangeLogFile", "ChangeLogSource", "CreateGitHubRelease", "DockerFile", "DryRun",
+        "ForceNotifications", "ForcePush", "ImageTag", "IsProduction", "NodeTemplateRepositoryUrl", "Notifications",
+        "NotificationsWebHookUrl", "PackageManager", "PreRelease", "RegistryToken", "RegistryUrl", "RegistryUser",
+        "SkipInstall", "TemplatesDir", "Verbosity",
     };
 
     /// <summary>GitHub Actions variables that hold host paths; they mean nothing inside the container.</summary>

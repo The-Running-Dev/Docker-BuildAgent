@@ -38,11 +38,10 @@ so no target starts, and no artifact or image changes.
 
 ## Where the statuses come from
 
-- The status of `build docker`, `build node`, `build node-in-docker` and `build forge` is the status of
-  the build program. The wrapper passes it on unchanged.
-- `build node-template` is a PowerShell flow that does not go through the build program. A command such as
-  the package manager that fails inside it ends the flow with that command's own status. A step that throws
-  ends it with 1.
+- The status of every build type is the status of the build program. The wrapper passes it on unchanged.
+- `build node-template` runs its steps in a PowerShell script started by the build program, which returns
+  the script's status. A command such as the package manager that fails inside it ends the build with that
+  command's own status. A step that throws ends it with 1.
 - A launcher does not change the status: the PowerShell module raises a terminating error carrying the
   container's status, so `2` passes through. The module adds statuses 3 and 5 for faults it finds before
   the container starts. See [Errors](./powershell-module.md#errors).

@@ -40,6 +40,7 @@ public sealed class BuildEntryPointTests : IDisposable
         new object[] { "docker", "Docker" },
         new object[] { "node", "Node" },
         new object[] { "node-in-docker", "NodeInDocker" },
+        new object[] { "node-template", "NodeTemplate" },
         new object[] { "forge", "Forge" },
     };
 

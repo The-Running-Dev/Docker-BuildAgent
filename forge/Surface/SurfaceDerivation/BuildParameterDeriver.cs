@@ -25,6 +25,7 @@ internal static class BuildParameterDeriver
         typeof(DockerParams),
         typeof(NodeParams),
         typeof(NodeInDockerParams),
+        typeof(NodeTemplateParams),
     };
 
     public static List<SurfaceItem> Derive()

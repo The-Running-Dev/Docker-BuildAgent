@@ -5,8 +5,8 @@ sidebar_position: 5
 ---
 
 Each build type runs a fixed chain of targets. This page lists the targets of every type, the order they run in and
-the conditions under which a target is skipped. `build node-template` is a PowerShell script, not a chain of targets,
-so it is not listed here.
+the conditions under which a target is skipped. `build node-template` has one target, `Build`, which runs its
+steps in a PowerShell script, so it is not listed here.
 
 By default a build type runs its `Build` target, and a target runs after everything it depends on. To run one
 target and the targets before it, pass `--target` after the build type:

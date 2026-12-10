@@ -44,18 +44,20 @@ param(
     [Parameter(Mandatory = $false)]
     [string]$artifactsDir = "/nuke/forge",
 
-    # Node-template specific parameters
+    # Node-template parameters. Only the ones given are forwarded, so the project configuration file and the
+    # NodeTemplateParams defaults decide the rest (design/30-slices.md § S14).
     [Parameter(Mandatory = $false)]
-    [string]$appDir = 'documentation',
+    [string]$appDir,
 
     [Parameter(Mandatory = $false)]
-    [string]$nodeTemplateRepositoryUrl = 'https://github.com/The-Running-Dev/Docusaurus-Template.git',
+    [string]$nodeTemplateRepositoryUrl,
 
+    # Internal to the image: where the template is cloned. Not a build parameter.
     [Parameter(Mandatory = $false)]
     [string]$nodeTemplateDirPath = '/node-template',
 
     [Parameter(Mandatory = $false)]
-    [switch]$skipInstall = $false,
+    [switch]$skipInstall,
 
     [Parameter(Mandatory = $false)]
     [ValidateSet('npm', 'pnpm', 'yarn', '')]
@@ -71,186 +73,33 @@ param(
 # Import the helper module for common build operations
 Import-Module (Join-Path $PSScriptRoot 'nuke-helpers.psm1') -Force
 
-# Production is the default; only an explicit -isProduction:$false turns it off. This is decided here
-# because $PSBoundParameters inside a function holds that function's parameters, not the script's.
-$isProduction = if ($PSBoundParameters.ContainsKey('isProduction')) { [bool]$isProduction } else { $true }
-
-function Invoke-NodeTemplateBuild {
-    <#
-    .SYNOPSIS
-        Builds a Node.js documentation app from a template repository.
-    #>
-
-    # Define file paths and setup variables
-    $templateSetupFile = "template-setup.ps1"
-    $templateSetupFilePath = Join-Path $workingDir $templateSetupFile
-    $templateBuildFile = "template-build.ps1"
-    $templateBuildFilePath = Join-Path $workingDir $templateBuildFile
-
-    $appDirPath = Join-Path $workingDir $appDir
-
-    if (-not (Test-Path $appDirPath)) {
-        New-Item -ItemType Directory -Path $appDirPath -Force | Out-Null
-    }
-
-    $appDirPath = (Resolve-Path $appDirPath).Path
-
-    #region Template Repository Setup
-    Write-Host "[CLONE] Cloning Template..." -ForegroundColor Cyan
-    Write-Host "   Repository: $nodeTemplateRepositoryUrl" -ForegroundColor Gray
-    Write-Host "   Destination: $nodeTemplateDirPath" -ForegroundColor Gray
-
-    Invoke-SafeCommand {
-        if (Test-Path $nodeTemplateDirPath) {
-            Remove-Item -Recurse -Force $nodeTemplateDirPath
-        }
-
-        if ($nodeTemplateRepositoryUrl -match '^(.+?)#(.+)$') {
-            $repoUrl = $Matches[1]
-            $branch = $Matches[2].Trim()
-            if ([string]::IsNullOrWhiteSpace($branch)) {
-                throw "Branch Cannot be Empty"
-            }
-
-            Write-Host "   Using Branch: $branch" -ForegroundColor Gray
-            git clone --depth 1 -b $branch $repoUrl $nodeTemplateDirPath
-
-            if ($LASTEXITCODE -ne 0) {
-                throw "Git Clone Failed: $LASTEXITCODE"
-            }
-        }
-        else {
-            git clone --depth 1 $nodeTemplateRepositoryUrl $nodeTemplateDirPath
-
-            if ($LASTEXITCODE -ne 0) {
-                throw "Git Clone Failed: $LASTEXITCODE"
-            }
-        }
-    }
-
-    Write-Host "[OK] Template Repository Cloned Successfully" -ForegroundColor Green
-    #endregion
-
-    #region Build Information Display
-    Write-Host ""
-    Write-Host "[CONFIG] Build Configuration:" -ForegroundColor Cyan
-    Write-Host "   Working Directory: $workingDir" -ForegroundColor Gray
-    Write-Host "   App Directory: $appDir" -ForegroundColor Gray
-    Write-Host "   App Path: $appDirPath" -ForegroundColor Gray
-    Write-Host "   Template URL: $nodeTemplateRepositoryUrl" -ForegroundColor Gray
-    Write-Host "   Template Path: $nodeTemplateDirPath" -ForegroundColor Gray
-    Write-Host "   Skip Install: $skipInstall" -ForegroundColor Gray
-    Write-Host "   Production Build: $isProduction" -ForegroundColor Gray
-    Write-Host ""
-    #endregion
-
-    #region Template File Copying
-    Write-Host "[COPY] Copying Template Files..." -ForegroundColor Cyan
-    Write-Host "   From: $nodeTemplateDirPath" -ForegroundColor Gray
-    Write-Host "   To: $appDirPath" -ForegroundColor Gray
-    Write-Host "   Mode: Preserve Existing Files" -ForegroundColor Gray
-
-    Copy-Directory `
-        -sourceDir $nodeTemplateDirPath `
-        -destinationDir (Join-Path $workingDir $appDir) `
-        -overwrite:$false
-
-    Write-Host "[OK] Template Files Copied Successfully" -ForegroundColor Green
-    #endregion
-
-    #region Template Setup Script Execution
-    Invoke-Script `
-        -WorkingDir $workingDir `
-        -ScriptFile $templateSetupFile `
-        -Message "Running Template Setup..."
-
-    if (Test-Path $templateSetupFilePath) {
-        Write-Host "[CLEAN] Removing Template Setup Script..." -ForegroundColor Yellow
-
-        Invoke-SafeCommand {
-            Remove-Item $templateSetupFilePath -Force
-        }
-
-        Write-Host "[OK] Template Setup Script Removed" -ForegroundColor Green
-    }
-    #endregion
-
-    #region Package Manager Setup and Installation
-    Write-Host "[SETUP] Preparing Package Management..." -ForegroundColor Cyan
-    Set-Location $appDirPath
-
-    if (-not $packageManager) {
-        $packageManager = Get-PackageManager -ProjectDir $appDirPath
-    }
-    else {
-        Write-Host "[CONFIG] Using Specified Package Manager: $packageManager" -ForegroundColor Green
-    }
-
-    if (-not $skipInstall) {
-        Write-Host "[INSTALL] Installing Dependencies..." -ForegroundColor Cyan
-        Write-Host "   Command: $packageManager install" -ForegroundColor Gray
-
-        Invoke-SafeCommand {
-            & $packageManager install
-        }
-
-        Write-Host "[OK] Dependencies Installed Successfully" -ForegroundColor Green
-    }
-    else {
-        Write-Host "[SKIP] Skipping Dependency Installation (skipInstall Flag Specified)" -ForegroundColor Yellow
-    }
-    #endregion
-
-    #region Production Build
-    if ($isProduction) {
-        Write-Host "[BUILD] Building for Production..." -ForegroundColor Cyan
-        Write-Host "   Command: $packageManager run build:prod" -ForegroundColor Gray
-
-        Invoke-SafeCommand {
-            & $packageManager run build:prod
-        }
-
-        Write-Host "[OK] Production Build Completed Successfully" -ForegroundColor Green
-    }
-    else {
-        Write-Host "[SKIP] Skipping Production Build (isProduction Set to False)" -ForegroundColor Yellow
-    }
-    #endregion
-
-    #region Completion
-    Write-Host ""
-    Write-Host "[OK] Node Template Build Completed Successfully!" -ForegroundColor Green
-
-    if ($isProduction) {
-        Write-Host "   Production Build: Ready for Deployment" -ForegroundColor Gray
-    }
-    else {
-        Write-Host "   Development Setup: Ready for Development" -ForegroundColor Gray
-    }
-    Write-Host ""
-
-    if (Test-Path $templateBuildFilePath) {
-        Write-Host "[INFO] Run: $templateBuildFilePath for Local Build" -ForegroundColor White
-    }
-    #endregion
-}
+# node-template runs through Forge like every other type, so the project configuration file is validated
+# before anything runs. The PowerShell spellings become build parameters; only bound ones are forwarded,
+# which is decided here because $PSBoundParameters inside a function holds that function's parameters.
+$nodeTemplateArgs = @()
+if ($PSBoundParameters.ContainsKey('appDir')) { $nodeTemplateArgs += @('--app-dir', $appDir) }
+if ($PSBoundParameters.ContainsKey('packageManager') -and $packageManager) { $nodeTemplateArgs += @('--package-manager', $packageManager) }
+if ($PSBoundParameters.ContainsKey('skipInstall')) { $nodeTemplateArgs += @('--skip-install', $(if ($skipInstall) { 'true' } else { 'false' })) }
+if ($PSBoundParameters.ContainsKey('isProduction')) { $nodeTemplateArgs += @('--is-production', $(if ($isProduction) { 'true' } else { 'false' })) }
+if ($PSBoundParameters.ContainsKey('nodeTemplateRepositoryUrl')) { $nodeTemplateArgs += @('--node-template-repository-url', $nodeTemplateRepositoryUrl) }
 
 # Route based on build type
 if ($null -eq $nukeArgs) {
     $nukeArgs = @()
 }
 
-switch ($type) {
-    'node-template' {
-        # Node-template has its own workflow (doesn't use Invoke-Forge)
-        Invoke-NodeTemplateBuild
+if ($type -eq 'node-template') {
+    $nukeArgs = @($nodeTemplateArgs) + @($nukeArgs)
+
+    if (-not $env:BUILDAGENT_NODE_TEMPLATE_SCRIPT) {
+        $env:BUILDAGENT_NODE_TEMPLATE_SCRIPT = Join-Path $PSScriptRoot 'node-template.ps1'
     }
-    default {
-        # Standard Nuke-based builds (docker, node, node-in-docker, forge)
-        Invoke-Forge `
-            -BuildTypes @($type) `
-            -Arguments $nukeArgs `
-            -WorkingDir $workingDir `
-            -ArtifactsDir $artifactsDir
-    }
+
+    $env:BUILDAGENT_NODE_TEMPLATE_DIR = $nodeTemplateDirPath
 }
+
+Invoke-Forge `
+    -BuildTypes @($type) `
+    -Arguments $nukeArgs `
+    -WorkingDir $workingDir `
+    -ArtifactsDir $artifactsDir
