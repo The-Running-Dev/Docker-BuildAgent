@@ -1,6 +1,6 @@
 # Brief — Docker-BuildAgent
 
-> Written by me, not by a model. A model may interrogate it (`/brief-check`) but not author it.
+> Written by me, not by a model. A model may interrogate it (`/brief`) but not author it.
 
 ## Problem
 
