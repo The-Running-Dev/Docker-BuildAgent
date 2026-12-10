@@ -22,7 +22,7 @@ public enum UpdateOutcome
 /// <see cref="UpdateOutcome.Recovered"/> when the prior container (or the untouched target) runs under the
 /// target's name again, and <see cref="UpdateOutcome.RestoreFailed"/> when it could not be returned.
 /// <see cref="Report"/> names what was found and what was done.</summary>
-public sealed record RecoveryResult(UpdateOutcome? Outcome, string Report);
+public sealed record RecoveryResult(UpdateOutcome? Outcome, string Report, bool LogComplete = true);
 
 public sealed record UpdateOptions(
     TimeSpan HealthTimeout,

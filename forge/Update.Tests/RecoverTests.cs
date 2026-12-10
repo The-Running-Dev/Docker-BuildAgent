@@ -401,4 +401,73 @@ public sealed class RecoverTests : IDisposable
         Assert.Equal(UpdateErrorCode.ResiduePresent, ex.Code);
         Assert.DoesNotContain(_ops, o => Mutations.Contains(o.Op));
     }
+
+    // S16.5: any lock refuses with 21, even when the log is corrupt too.
+    [Fact]
+    public async Task LockAndCorruptLog_TheLockRefusalWins()
+    {
+        SeedPrior();
+        SeedLock(_clock.UtcNow.AddMinutes(5));
+        File.WriteAllText(_logPath, "not json\n");
+
+        var ex = await Assert.ThrowsAsync<UpdateException>(() => _updater.RecoverAsync(Name));
+
+        Assert.Equal(UpdateErrorCode.LockHeld, ex.Code);
+        Assert.DoesNotContain(Changes, _ => true);
+    }
+
+    // S16.7: the replacement cannot be removed; the prior container is left as it is.
+    [Fact]
+    public async Task S16_7_ReplacementRemoveFails_RestoreFailed_BothLeftStanding()
+    {
+        var prior = SeedPrior();
+        var replacement = SeedReplacement();
+        var updateId = SeedOpenRecord();
+        _runtime.Fault = (op, name) => op == "remove" && name == Name ? new DockerRuntimeException("in use") : null;
+
+        var result = await _updater.RecoverAsync(Name);
+
+        Assert.Equal(UpdateOutcome.RestoreFailed, result.Outcome);
+        Assert.Contains("in use", result.Report);
+        Assert.Equal(replacement, _runtime.Get(Name));
+        Assert.Equal(prior.Id, _runtime.Get(PriorName)!.Id);
+        Assert.Null(_runtime.Get(LockName));
+        Assert.Null(_log.ReadRecord(updateId)!.Outcome);
+    }
+
+    // The container is back but its outcome cannot be written: the result says so (the tool exits 1), and a
+    // second recovery, with no prior container left, starts the target as it stands and writes the outcome.
+    [Fact]
+    public async Task LogWriteFails_ResultIsIncomplete_AndASecondRecoveryCompletesIt()
+    {
+        var prior = SeedPrior();
+        var updateId = SeedOpenRecord();
+        var original = File.ReadAllText(_logPath);
+        _runtime.Fault = (op, name) =>
+        {
+            if (op == "start" && name == Name)
+            {
+                File.Delete(_logPath);
+            }
+
+            return null;
+        };
+
+        var first = await _updater.RecoverAsync(Name);
+
+        Assert.Equal(UpdateOutcome.Recovered, first.Outcome);
+        Assert.False(first.LogComplete);
+        Assert.Contains("could not be written", first.Report);
+        Assert.Equal(prior.Id, _runtime.Get(Name)!.Id);
+        Assert.Null(_runtime.Get(LockName));
+
+        _runtime.Fault = null;
+        File.WriteAllText(_logPath, original);
+        var second = await _updater.RecoverAsync(Name);
+
+        Assert.Equal(UpdateOutcome.Recovered, second.Outcome);
+        Assert.True(second.LogComplete);
+        Assert.Equal(UpdateOutcome.Recovered, _log.ReadRecord(updateId)!.Outcome);
+        Assert.Equal(prior.Id, _runtime.Get(Name)!.Id);
+    }
 }

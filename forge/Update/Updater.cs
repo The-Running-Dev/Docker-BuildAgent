@@ -373,17 +373,18 @@ public sealed class Updater
     /// <see cref="UpdateOutcome.RestoreFailed"/>, so the residue stays visible for another attempt.</summary>
     public async Task<RecoveryResult> RecoverAsync(string containerName)
     {
-        var logState = _log.ReadState();
-        if (logState.IsCorrupt)
-        {
-            throw CorruptLogException(containerName, logState.CorruptLineNumber!.Value);
-        }
-
+        // S16.5: any lock refuses with 21, so the lock is checked before anything else, the log included.
         var lockName = UpdateNaming.LockContainerName(containerName);
         var existingLock = await _runtime.InspectAsync(lockName);
         if (existingLock != null)
         {
             throw BuildLockHeldException(containerName, existingLock);
+        }
+
+        var logState = _log.ReadState();
+        if (logState.IsCorrupt)
+        {
+            throw CorruptLogException(containerName, logState.CorruptLineNumber!.Value);
         }
 
         var priorName = UpdateNaming.PriorContainerName(containerName);
@@ -473,7 +474,7 @@ public sealed class Updater
             }
 
             done = replaced
-                ? $"Removed the replacement '{containerName}', renamed the prior container '{priorName}' to '{containerName}' and started it."
+                ? $"Removed the replacement '{containerName}' (image {target!.ImageId}), renamed the prior container '{priorName}' to '{containerName}' and started it."
                 : $"Renamed the prior container '{priorName}' to '{containerName}' and started it.";
         }
         else if (openRecords.Count == 0)
@@ -531,7 +532,7 @@ public sealed class Updater
                 $"the next update of '{containerName}' refuses on the open record until 'update --recover {containerName}' is run again.";
         }
 
-        return new RecoveryResult(UpdateOutcome.Recovered, report);
+        return new RecoveryResult(UpdateOutcome.Recovered, report, LogComplete: unwritten.Count == 0);
     }
 
     private static IReadOnlyList<LogRecordSummary> OpenRecordsFor(UpdateLogState state, string containerName) =>

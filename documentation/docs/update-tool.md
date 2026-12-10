@@ -201,10 +201,16 @@ Then it takes the lock and:
   interrupted before the rename), starts the container as it stands.
 
 It writes `recovered` as the outcome of each open start entry for the container, releases the
-lock and exits 0. With no prior container and no open start entry it changes nothing, takes no
+lock and exits 0. If the container is back but that outcome cannot be written, it says so and
+exits 1; running `--recover` again finds no prior container, starts the container as it stands
+and writes the outcome. With no prior container and no open start entry it changes nothing, takes no
 lock, says there was nothing to recover and exits 0. When the original cannot be returned (the
 rename or the start fails, or there is no container left to start) it leaves standing whatever
 stands, names what it found, writes nothing to the log so it can be run again, and exits 12.
+
+Like an update, it refuses with exit 1 while the update log has a line it cannot read. A first
+Ctrl+C or `SIGTERM` is held until the recovery finishes, so the lock is always released; a second
+one terminates at once.
 
 It never completes an update forward: it pulls no image, never starts the replacement and never
 records success. It does not touch volumes, mounts or the data they hold, and it leaves the

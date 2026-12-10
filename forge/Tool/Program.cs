@@ -125,21 +125,53 @@ static async Task<int> RunClearLockAsync(IDockerRuntime runtime, string containe
 }
 
 // design/20-contract.md § Global tool, --recover: 0 when the prior container runs under the target's name again or
-// there was nothing to recover, 21 while a lock is held, 12 when the prior container cannot be returned, 1 otherwise.
+// there was nothing to recover, 21 while a lock is held, 12 when the prior container cannot be returned, 1 otherwise
+// (a recovery whose outcome could not be written to the log included).
 static async Task<int> RunRecoverAsync(IDockerRuntime runtime, UpdateLogStore log, string containerName)
 {
     var updater = new Updater(runtime, log, new SystemUpdateClock(), UpdaterIdentity.Current());
 
+    // S16.6: the lock is released on every exit path. A recovery is a few daemon calls with no wait, so the first
+    // SIGINT/SIGTERM is held until it finishes and its finally removes the lock; a second one terminates as the
+    // platform default does, for an operator who will not wait.
+    var signalled = false;
+    var registrations = new List<PosixSignalRegistration>();
+    foreach (var signal in new[] { PosixSignal.SIGINT, PosixSignal.SIGTERM })
+    {
+        try
+        {
+            registrations.Add(PosixSignalRegistration.Create(signal, context =>
+            {
+                if (signalled)
+                {
+                    return;
+                }
+
+                signalled = true;
+                context.Cancel = true;
+                Console.Error.WriteLine($"Interrupted ({context.Signal}); the recovery finishes first so it can release its lock. Signal again to terminate now.");
+            }));
+        }
+        catch (PlatformNotSupportedException)
+        {
+        }
+    }
+
     try
     {
         var result = await updater.RecoverAsync(containerName);
-        if (result.Outcome == UpdateOutcome.RestoreFailed)
+        if (result.Outcome == UpdateOutcome.RestoreFailed || !result.LogComplete)
         {
             Console.Error.WriteLine(result.Report);
         }
         else
         {
             Console.WriteLine(result.Report);
+        }
+
+        if (!result.LogComplete)
+        {
+            return 1;
         }
 
         return result.Outcome is { } outcome ? UpdateExitCode.ForOutcome(outcome) : 0;
@@ -153,6 +185,13 @@ static async Task<int> RunRecoverAsync(IDockerRuntime runtime, UpdateLogStore lo
     {
         Console.Error.WriteLine(ex.Message);
         return 1;
+    }
+    finally
+    {
+        foreach (var registration in registrations)
+        {
+            registration.Dispose();
+        }
     }
 }
 
