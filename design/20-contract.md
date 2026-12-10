@@ -53,7 +53,7 @@ decision).
 | **I20** | **Secrets are not project-file values.** A parameter declared secret is rejected when it appears in the project configuration file. It is supplied by argument, environment variable or mapping file only. Owner: Config. Enforcement: `[instruction]` | — | instruction | — |
 | **I21** | **Resolved configuration is never persisted.** The resolved set exists for the duration of one invocation. Any display of it redacts secret-declared values. Owner: Config. Enforcement: `[instruction]` | — | instruction | — |
 | **I22** | **Map-derived environment does not overwrite the process environment.** A value already present in the process environment wins over a value the mapping file produces. Owner: Config, Build types. Enforcement: `[instruction]` — `forge/Common/Base.cs:229` loads the generated file through `EnvironmentLoader.LoadWithoutClobbering`, which passes `clobberExistingVars: false` (`forge/Common/Utilities/EnvironmentLoader.cs:14`) and is exercised by `forge/Common.Tests/Utilities/EnvironmentLoaderTests.cs:33` | — | instruction | — |
-| **I23** | **One validator.** The `node-template` flow resolves configuration by calling Config. No second validation implementation exists. Owner: Config. Enforcement: `[instruction]` — `node-template` is a Forge build type, so `Base.Build` resolves its configuration through Config before the PowerShell steps run (2026-12-10 decision on U-5); until the slice that lands it, `scripts/nuke/build.ps1` calls no configuration module | — | instruction | — |
+| **I23** | **One validator.** The `node-template` flow resolves configuration by calling Config. No second validation implementation exists. Owner: Config. Enforcement: `[code]` — `node-template` is a Forge build type (2026-12-10 decision on U-5): `scripts/nuke/build.ps1:91-104` routes it through `Invoke-Forge`, `forge/Config/BuildTypeCatalog.cs:33-35` maps it to `NodeTemplateParams`, and `Base.Build` resolves its configuration through Config (`forge/Common/Base.cs:220`) before the PowerShell steps run; `forge/Config.Tests/NodeTemplateBuildTests.cs` holds it | — | code | scripts/nuke/build.ps1, forge/Config/BuildTypeCatalog.cs, forge/Common/Base.cs, forge/Config.Tests/NodeTemplateBuildTests.cs |
 | **I24** | **Generated environment files do not outlive the build.** Every environment file the build generates is removed on every exit path, success or failure. Owner: Build types. Enforcement: **partial `[code]`** — `forge/Common/Base.cs:244-251` (`DeleteGeneratedEnvFiles`) removes both `.build/.build.env` and the application environment file `.env` in the repository root (generated at `forge/Common/Components/INodeComponent.cs:48`) on process exit and on cancel, and `Cleanup` (`forge/Common/Base.cs:283-287`, called from `OnBuildFinished`) removes the same two on both build outcomes. A forcible kill that runs neither handler is not covered, and no test asserts the removal of either file after a build | — | instruction | — |
 | **I25** | **No secret value reaches output or an image.** No secret-declared value appears on stdout, on stderr, in a log line, or in a layer of an image the product builds. Owner: Build types, PowerShell module. Enforcement: partial `[code]` for the module (`PSModule.requirements.md` R-SEC-001, R-SEC-002); `[instruction]` elsewhere | — | instruction | — |
 | **I26** | **Deprecation warns, never fails.** Use of a deprecated item emits a warning naming the item, the release that deprecated it and its replacement, and the invocation continues. Owner: Config, Build types. Enforcement: `[instruction]` | — | instruction | — |
@@ -400,8 +400,13 @@ build-agent update --recover <container>
   `Recovered` as the open record's outcome, and releases the lock. If the interruption came
   before the rename, it starts the target as it stands. It always rolls back and never
   completes the interrupted update forward, because the replacement never passed the
-  health wait. With no residue it changes nothing and exits 0. It restores the container
-  only (I43).
+  health wait. With no residue it changes nothing, takes no lock and exits 0. It restores
+  the container only (I43). The lock is checked first, so any lock refuses with 21 even
+  when the update log is also unreadable. Every open record for the target gets
+  `Recovered`; a prior container with no open record is still returned, and nothing is
+  written. When the restore fails, or an open record has no container left to start, it
+  writes nothing to the log, so the residue refusal keeps naming the update and the command
+  can run again (2026-12-10 decision on S16).
 
 Exit statuses of `build`: the container's own status, unchanged (I28), or, before the
 container starts:
@@ -435,7 +440,8 @@ Exit statuses of `update`:
 
 `update --recover` exits 0 when the prior container runs under the target's name again or
 there was nothing to recover, 21 while a lock is held, 12 (`RestoreFailed`) when the prior
-container cannot be returned, and 1 for any other failure.
+container cannot be returned, and 1 for any other failure, including a returned container
+whose `Recovered` outcome could not be written to the log.
 
 Every refusal message names the target container, the reason, and the operator action
 that clears it. A lock refusal additionally names the lock's owning host, process and
@@ -508,22 +514,24 @@ recorded in `design/90-decisions.md` under `## Open`.
 ### Build parameters
 
 Declared at [`forge/Common/Parameters/`](../forge/Common/Parameters/) —
-`ForgeParams`, `DockerParams`, `NodeParams`, `NodeInDockerParams`, and, from the slice
-that lands U-5's decision, `NodeTemplateParams`.
+`ForgeParams`, `DockerParams`, `NodeParams`, `NodeInDockerParams` and
+`NodeTemplateParams`.
 
 No build setting is declared outside a `*Params` class (2026-12-10 decisions on U-5 and
 U-15). `NodeTemplateParams` carries `AppDir`, `PackageManager`, `SkipInstall`,
 `IsProduction` and `NodeTemplateRepositoryUrl`; `ForgeParams` carries `ChangeLogSource`
-and `ChangeLogFile`. Their command-line names do not change.
+and `ChangeLogFile`. Their command-line names do not change. The two change log settings
+are declared on `Base`, so every build type accepts `--change-log-source`,
+`--change-log-file` and their configuration keys; only `build forge` writes a change log
+(2026-12-10 decision on S15).
 
 Semantics this document adds: every public property of a `*Params` class is a
 `BuildParameter` manifest item and a configuration key (I17), derived by the
 existing extractor (`PSModule.requirements.md` R-EXTRACT-001 to R-EXTRACT-005).
 `RegistryToken`, `RegistryUser` and `NotificationsWebHookUrl` are secret-declared:
 rejected in the project configuration file (I20) and redacted in every display
-(I21). The classes carry no nullability annotations today; the slice that lands
-Config annotates them, and an annotation that changes a parameter's declared type is a
-`ValueChanged` the gate will see.
+(I21). The classes carry nullability annotations (`#nullable enable`); an annotation
+that changes a parameter's declared type is a `ValueChanged` the gate will see.
 
 ---
 
