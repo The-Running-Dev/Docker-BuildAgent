@@ -283,6 +283,17 @@ docker run \
   build forge --change-log-source releases --change-log-file docs/CHANGELOG.md
 ```
 
+Both settings can also be set in the project configuration file, as `change-log-source` and `change-log-file`
+under `parameters`. A flag still wins over the file:
+
+```yaml
+schemaVersion: 1
+buildType: forge
+parameters:
+  change-log-source: releases
+  change-log-file: docs/CHANGELOG.md
+```
+
 The values of `--change-log-source` are in [Parameters](./parameters.md#change-log-source). The targets are `Setup`,
 `GenerateChangeLog` and `Build`, as listed in [Targets](./targets.md#forge).
 

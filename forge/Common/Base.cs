@@ -52,6 +52,12 @@ public abstract class Base<TParams, TNotifications> : NukeBuild
     [Parameter("Force Push/Tag for Local Builds")]
     public readonly bool ForcePush;
 
+    [Parameter("The source of the change log")]
+    public readonly string? ChangeLogSource;
+
+    [Parameter("The change log file to write, relative to the root directory (default: CHANGELOG.md)")]
+    public readonly string? ChangeLogFile = "CHANGELOG.md";
+
     /// <summary>The exit status for an invalid project configuration file (I18).</summary>
     public const int InvalidConfigurationExitStatus = 2;
 

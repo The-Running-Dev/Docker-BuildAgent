@@ -77,7 +77,7 @@ which stays an internal path of the wrapper; the changelog parameters (S15); cha
 `docs-template/` submodule or the site it builds.
 
 ## S15 — Changelog settings in the configuration file
-Status: todo
+Status: done
 Delivers: A project that writes its changelog with the forge build can set where the changelog
 comes from and which file it writes in its project configuration file, instead of only on the
 command line.

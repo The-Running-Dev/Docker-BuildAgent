@@ -58,6 +58,16 @@ public class ForgeParams
     public bool DryRun { get; set; }
 
     /// <summary>
+    /// Gets or sets where the change log starts: empty for the last tag, <c>all</c>, <c>releases</c>, or a tag.
+    /// </summary>
+    public string? ChangeLogSource { get; set; }
+
+    /// <summary>
+    /// Gets or sets the change log file to write, relative to the root directory.
+    /// </summary>
+    public string ChangeLogFile { get; set; } = "CHANGELOG.md";
+
+    /// <summary>
     /// Gets or sets the configuration settings for the change log.
     /// </summary>
     public ChangeLogConfig? ChangeLogConfig { get; set; }

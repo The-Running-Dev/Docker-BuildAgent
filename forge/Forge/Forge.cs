@@ -23,19 +23,13 @@ using Notifications;
 /// </remarks>
 public class Forge : Base<ForgeParams, DiscordNotifications>
 {
-    [Parameter("The source of the change log")]
-    public readonly string? ChangeLogSource;
-
-    [Parameter("The change log file to write, relative to the root directory (default: CHANGELOG.md)")]
-    public readonly string? ChangeLogFile = "CHANGELOG.md";
-
     /// <summary>
-    /// Gets the full path of the change log file: <see cref="ChangeLogFile"/> resolved against the root directory,
+    /// Gets the full path of the change log file: <see cref="ForgeParams.ChangeLogFile"/> resolved against the root directory,
     /// or <c>CHANGELOG.md</c> there when no file is set.
     /// </summary>
     protected string ChangeLogPath => Path.GetFullPath(Path.Combine(
         Parameters.RootDirectory ?? Directory.GetCurrentDirectory(),
-        string.IsNullOrWhiteSpace(ChangeLogFile) ? "CHANGELOG.md" : ChangeLogFile.Trim()));
+        string.IsNullOrWhiteSpace(Parameters.ChangeLogFile) ? "CHANGELOG.md" : Parameters.ChangeLogFile.Trim()));
 
     /// <summary>
     /// Configures the current instance by hydrating parameters and setting up the change log configuration.
@@ -49,7 +43,7 @@ public class Forge : Base<ForgeParams, DiscordNotifications>
 
         // Copy Nuke CLI parameters
         Parameters.Hydrate(this, verbose: Verbosity == Verbosity.Verbose);
-        Parameters.ChangeLogConfig = changeLogConfigService.Create(ChangeLogSource);
+        Parameters.ChangeLogConfig = changeLogConfigService.Create(Parameters.ChangeLogSource);
     }
     
     /// <summary>
