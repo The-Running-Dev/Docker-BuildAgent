@@ -2,3 +2,9 @@
 # `docker build` from a Windows working tree copies runnable files.
 scripts/nuke/bin/* text eol=lf
 *.sh text eol=lf
+
+# The decision log keeps LF endings on every checkout. The kit's design check compares the
+# `## Index` section byte for byte with the index it generates, which has LF endings, so a
+# CRLF checkout reports the index stale when it is current.
+design/90-decisions.md text eol=lf
+design/decisions/*.md text eol=lf
