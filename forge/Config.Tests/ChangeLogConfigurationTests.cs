@@ -93,6 +93,12 @@ public sealed class ChangeLogConfigurationTests : IDisposable
 
         info.Environment["NUKE_TELEMETRY_OPTOUT"] = "1";
 
+        // An outer build's values must not stand in for the file or the flags under test.
+        foreach (var name in new[] { "ChangeLogFile", "ChangeLogSource", "DryRun", "ForcePush", "RepositoryUrl" })
+        {
+            info.Environment.Remove(name);
+        }
+
         using var process = Process.Start(info)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
