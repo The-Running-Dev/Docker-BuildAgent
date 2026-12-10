@@ -3,6 +3,8 @@
   "buildType": "forge",
   "parameters": {
     "repository-url": "https://github.com/example/my-project.git",
+    "change-log-source": "all",
+    "change-log-file": "CHANGELOG.md",
     "dry-run": false,
     "force-push": false,
     "notifications": false,

@@ -65,6 +65,33 @@ public sealed class ForgeBuildTests : IDisposable
     }
 
     [Fact]
+    public void Configure_ChangeLogFileFlag_ReachesTheParameters()
+    {
+        var build = new ForgeBuild();
+        build.SetParameters(CreateParameters());
+        SetField(build, "ChangeLogSource", "all");
+        SetField(build, "ChangeLogFile", "docs/CHANGES.md");
+
+        build.ConfigureForTest();
+
+        Assert.Equal("docs/CHANGES.md", build.Parameters.ChangeLogFile);
+        Assert.Equal(Path.GetFullPath(Path.Combine(_rootDir, "docs/CHANGES.md")), build.ChangeLogPathForTest);
+    }
+
+    // S15.1 — the settings live on ForgeParams, not as fields of the Forge build class.
+    [Fact]
+    public void ChangeLogSettings_ArePropertiesOfForgeParams_NotFieldsOfForge()
+    {
+        var parameters = new ForgeParams();
+
+        Assert.Null(parameters.ChangeLogSource);
+        Assert.Equal("CHANGELOG.md", parameters.ChangeLogFile);
+
+        var declared = typeof(ForgeAssembly::Forge).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+        Assert.DoesNotContain(declared, f => f.Name is "ChangeLogSource" or "ChangeLogFile");
+    }
+
+    [Fact]
     public void ChangeLogPath_ByDefault_IsChangeLogInTheRootDirectory()
     {
         var build = new ForgeBuild();
@@ -76,9 +103,10 @@ public sealed class ForgeBuildTests : IDisposable
     [Fact]
     public void ChangeLogPath_WithARelativeFile_ResolvesAgainstTheRootDirectory()
     {
+        var parameters = CreateParameters();
+        parameters.ChangeLogFile = "documentation/src/pages/CHANGELOG.md";
         var build = new ForgeBuild();
-        build.SetParameters(CreateParameters());
-        SetField(build, "ChangeLogFile", "documentation/src/pages/CHANGELOG.md");
+        build.SetParameters(parameters);
 
         Assert.Equal(Path.GetFullPath(Path.Combine(_rootDir, "documentation/src/pages/CHANGELOG.md")), build.ChangeLogPathForTest);
     }
@@ -86,9 +114,10 @@ public sealed class ForgeBuildTests : IDisposable
     [Fact]
     public void ChangeLogPath_WithABlankFile_FallsBackToTheDefault()
     {
+        var parameters = CreateParameters();
+        parameters.ChangeLogFile = " ";
         var build = new ForgeBuild();
-        build.SetParameters(CreateParameters());
-        SetField(build, "ChangeLogFile", " ");
+        build.SetParameters(parameters);
 
         Assert.Equal(Path.GetFullPath(Path.Combine(_rootDir, "CHANGELOG.md")), build.ChangeLogPathForTest);
     }

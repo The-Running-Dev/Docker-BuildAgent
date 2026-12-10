@@ -46,8 +46,8 @@ Names are not upper-snake-case, and a variable such as `REGISTRY_TOKEN` is not r
 | `DryRun` | all | `true` skips the push and the tag |
 | `ForcePush` | all | Allows push and tag for a local build |
 | `Verbosity` | all | `Quiet`, `Minimal`, `Normal` or `Verbose` |
-| `ChangeLogSource` | forge | Where the change log starts: empty for the last tag, `all`, `releases`, or a tag |
-| `ChangeLogFile` | forge | The change log file, relative to the project root (default `CHANGELOG.md`) |
+| `ChangeLogSource` | all | Where the change log starts: empty for the last tag, `all`, `releases`, or a tag. Only `forge` writes a change log |
+| `ChangeLogFile` | all | The change log file, relative to the project root (default `CHANGELOG.md`). Only `forge` writes a change log |
 
 `RegistryUser`, `RegistryToken` and `NotificationsWebHookUrl` are secrets. Put them in the process
 environment or in `.build/.build.env.map`, never in the project file. A `.env` file at the project

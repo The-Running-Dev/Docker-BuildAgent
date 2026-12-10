@@ -37,8 +37,8 @@ In the tables:
 ## Forge
 
 `build forge` generates the change log. Every other table below starts with the same shared settings as this
-one. `--change-log-source` and `--change-log-file` belong to `build forge` only. The build reads them directly, so
-they have no config key.
+one. `--change-log-source` and `--change-log-file` are among them, so every build type accepts them and their
+config keys `change-log-source` and `change-log-file`, but only `build forge` writes a change log.
 
 | Flag | Environment variable | Config key | Default |
 |---|---|---|---|
@@ -47,9 +47,9 @@ they have no config key.
 | `--notifications-web-hook-url` | `NotificationsWebHookUrl` | none (secret) | none |
 | `--force-push` | `ForcePush` | `force-push` | `false` |
 | `--dry-run` | `DryRun` | `dry-run` | `false` |
+| `--change-log-source` | `ChangeLogSource` | `change-log-source` | none |
+| `--change-log-file` | `ChangeLogFile` | `change-log-file` | `CHANGELOG.md` |
 | `--verbosity` | `Verbosity` | `verbosity` | `Normal` |
-| `--change-log-source` | `ChangeLogSource` | none | none |
-| `--change-log-file` | `ChangeLogFile` | none | `CHANGELOG.md` |
 | none | none | `config` | set by the build |
 | none | none | `root-directory` | set by the build |
 | none | none | `repository-url` | set by the build |
@@ -92,6 +92,8 @@ history and tags, so a CI checkout must fetch them (`fetch-depth: 0` in `actions
 | `--notifications-web-hook-url` | `NotificationsWebHookUrl` | none (secret) | none |
 | `--force-push` | `ForcePush` | `force-push` | `false` |
 | `--dry-run` | `DryRun` | `dry-run` | `false` |
+| `--change-log-source` | `ChangeLogSource` | `change-log-source` | none |
+| `--change-log-file` | `ChangeLogFile` | `change-log-file` | `CHANGELOG.md` |
 | `--verbosity` | `Verbosity` | `verbosity` | `Normal` |
 | `--templates-dir` | `TemplatesDir` | `templates-dir` | `/nuke/templates` |
 | `--docker-file` | `DockerFile` | `docker-file` | `Dockerfile` |
@@ -122,6 +124,8 @@ tag. Without it, only `latest`. The release tag is always `v` followed by the ve
 | `--notifications-web-hook-url` | `NotificationsWebHookUrl` | none (secret) | none |
 | `--force-push` | `ForcePush` | `force-push` | `false` |
 | `--dry-run` | `DryRun` | `dry-run` | `false` |
+| `--change-log-source` | `ChangeLogSource` | `change-log-source` | none |
+| `--change-log-file` | `ChangeLogFile` | `change-log-file` | `CHANGELOG.md` |
 | `--verbosity` | `Verbosity` | `verbosity` | `Normal` |
 | `--artifacts-dir` | `ArtifactsDir` | `artifacts-dir` | `artifacts` |
 | none | none | `config` | set by the build |
@@ -142,6 +146,8 @@ tag. Without it, only `latest`. The release tag is always `v` followed by the ve
 | `--notifications-web-hook-url` | `NotificationsWebHookUrl` | none (secret) | none |
 | `--force-push` | `ForcePush` | `force-push` | `false` |
 | `--dry-run` | `DryRun` | `dry-run` | `false` |
+| `--change-log-source` | `ChangeLogSource` | `change-log-source` | none |
+| `--change-log-file` | `ChangeLogFile` | `change-log-file` | `CHANGELOG.md` |
 | `--verbosity` | `Verbosity` | `verbosity` | `Normal` |
 | `--templates-dir` | `TemplatesDir` | `templates-dir` | `/nuke/templates` |
 | `--docker-file` | `DockerFile` | `docker-file` | `Dockerfile` |
@@ -173,6 +179,8 @@ pre-release. The image always gets both a `latest` tag and a version tag.
 | `--notifications-web-hook-url` | `NotificationsWebHookUrl` | none (secret) | none |
 | `--force-push` | `ForcePush` | `force-push` | `false` |
 | `--dry-run` | `DryRun` | `dry-run` | `false` |
+| `--change-log-source` | `ChangeLogSource` | `change-log-source` | none |
+| `--change-log-file` | `ChangeLogFile` | `change-log-file` | `CHANGELOG.md` |
 | `--verbosity` | `Verbosity` | `verbosity` | `Normal` |
 | `--app-dir` | `AppDir` | `app-dir` | `documentation` |
 | `--package-manager` | `PackageManager` | `package-manager` | none |
