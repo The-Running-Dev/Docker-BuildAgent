@@ -10,6 +10,7 @@ dotnet tool install --global BuildAgent.Tool
 build-agent build <type> [--<parameter> <value>]...
 build-agent update <container> [--image <reference>] [--health-timeout <duration>] [--no-restore] [--notify <url>]
 build-agent update --clear-lock <container>
+build-agent update --recover <container>
 ```
 
 Documentation: https://build-agent.subzerodev.com/docs/update-tool

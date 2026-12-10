@@ -47,6 +47,9 @@ switch (command)
     case UpdateCommand.ClearLock clearLock:
         return await RunClearLockAsync(runtime, clearLock.ContainerName);
 
+    case UpdateCommand.Recover recover:
+        return await RunRecoverAsync(runtime, log, recover.ContainerName);
+
     case UpdateCommand.Run run:
         return await RunUpdateAsync(runtime, log, run);
 
@@ -59,6 +62,7 @@ static void WriteUsage()
     Console.Error.WriteLine("Usage: build-agent build <type> [--<parameter> <value>]...");
     Console.Error.WriteLine("       build-agent update <container> [--image <reference>] [--health-timeout <duration>] [--no-restore] [--notify <url>]");
     Console.Error.WriteLine("       build-agent update --clear-lock <container>");
+    Console.Error.WriteLine("       build-agent update --recover <container>");
 }
 
 // design/20-contract.md § Global tool: runs the versioned image matching this tool's own version (I27) and exits
@@ -117,6 +121,77 @@ static async Task<int> RunClearLockAsync(IDockerRuntime runtime, string containe
     {
         Console.Error.WriteLine(ex.Message);
         return 1;
+    }
+}
+
+// design/20-contract.md § Global tool, --recover: 0 when the prior container runs under the target's name again or
+// there was nothing to recover, 21 while a lock is held, 12 when the prior container cannot be returned, 1 otherwise
+// (a recovery whose outcome could not be written to the log included).
+static async Task<int> RunRecoverAsync(IDockerRuntime runtime, UpdateLogStore log, string containerName)
+{
+    var updater = new Updater(runtime, log, new SystemUpdateClock(), UpdaterIdentity.Current());
+
+    // S16.6: the lock is released on every exit path. A recovery is a few daemon calls with no wait, so the first
+    // SIGINT/SIGTERM is held until it finishes and its finally removes the lock; a second one terminates as the
+    // platform default does, for an operator who will not wait.
+    var signalled = false;
+    var registrations = new List<PosixSignalRegistration>();
+    foreach (var signal in new[] { PosixSignal.SIGINT, PosixSignal.SIGTERM })
+    {
+        try
+        {
+            registrations.Add(PosixSignalRegistration.Create(signal, context =>
+            {
+                if (signalled)
+                {
+                    return;
+                }
+
+                signalled = true;
+                context.Cancel = true;
+                Console.Error.WriteLine($"Interrupted ({context.Signal}); the recovery finishes first so it can release its lock. Signal again to terminate now.");
+            }));
+        }
+        catch (PlatformNotSupportedException)
+        {
+        }
+    }
+
+    try
+    {
+        var result = await updater.RecoverAsync(containerName);
+        if (result.Outcome == UpdateOutcome.RestoreFailed || !result.LogComplete)
+        {
+            Console.Error.WriteLine(result.Report);
+        }
+        else
+        {
+            Console.WriteLine(result.Report);
+        }
+
+        if (!result.LogComplete)
+        {
+            return 1;
+        }
+
+        return result.Outcome is { } outcome ? UpdateExitCode.ForOutcome(outcome) : 0;
+    }
+    catch (UpdateException ex)
+    {
+        Console.Error.WriteLine(ex.Message);
+        return ex.Code == UpdateErrorCode.LockHeld ? UpdateExitCode.ForError(ex.Code) : 1;
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine(ex.Message);
+        return 1;
+    }
+    finally
+    {
+        foreach (var registration in registrations)
+        {
+            registration.Dispose();
+        }
     }
 }
 

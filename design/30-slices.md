@@ -104,7 +104,7 @@ Out of scope: how the changelog is generated or what its sources mean; `NodeTemp
 any other `[Parameter]` field of the `Forge` build class that is not a build setting.
 
 ## S16 — Finishing the restore of an interrupted update
-Status: todo
+Status: done
 Delivers: When an update was interrupted after it took the old container down — a dropped
 connection, a rebooted host — an operator can put the old container back under its name with one
 command, instead of renaming and starting containers by hand and editing the update log. This

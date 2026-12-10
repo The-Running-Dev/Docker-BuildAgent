@@ -184,9 +184,9 @@ Semantics a declaration cannot carry:
 - `UpdateOptions` is recorded as given, before any defaulting, so a record says what
   the operator asked for.
 - `Deadline` is written for the operator's benefit only (I32).
-- `Recovered` is the outcome `update --recover` writes onto an open record. The slice
-  that lands the command adds it to `UpdateOutcome` (2026-12-10 decision on recovering
-  residue).
+- `Recovered` is the outcome `update --recover` writes onto an open record, with
+  `CompletedAt`, by appending a later line for the same `updateId` (2026-12-10 decision on
+  recovering residue).
 - `AlreadyCurrent` is a success, not a refusal: the target already runs the target
   image and the update takes no lock and writes no record.
 - The settings the replacement reproduces are: the logging configuration, privileged
@@ -421,7 +421,7 @@ Exit statuses of `update`:
 
 | Status | Outcome |
 | --- | --- |
-| 0 | `Succeeded` or `AlreadyCurrent` |
+| 0 | `Succeeded`, `AlreadyCurrent` or `Recovered` |
 | 10 | `RestoredAfterUnhealthy` |
 | 11 | `UnhealthyNotRestored` |
 | 12 | `RestoreFailed` |

@@ -453,6 +453,9 @@ public sealed class UpdaterTests : IDisposable
             () => _updater.RunAsync("web", "web:2.0", new UpdateOptions(TimeSpan.FromSeconds(30), true)));
         Assert.Equal(UpdateErrorCode.ResiduePresent, ex.Code);
         Assert.Null(_runtime.Get(UpdateNaming.LockContainerName("web")));
+        // S16.11: names the command that clears it, and no longer sends the operator to remove containers by hand.
+        Assert.Contains("update --recover web", ex.Message);
+        Assert.DoesNotContain("docker rm", ex.Message);
     }
 
     // I41: an open (outcome-less) log record for the same container is also residue, and also releases the lock.
@@ -471,6 +474,10 @@ public sealed class UpdaterTests : IDisposable
         // S2.9: names the open record's log path and the action that clears it, not just that one exists.
         Assert.Contains(_logPath, ex.Message);
         Assert.Contains("clear it", ex.Message);
+        // S16.11: the action is the recover command, not an edit of the log by hand.
+        Assert.Contains("update --recover web", ex.Message);
+        Assert.DoesNotContain("removing that update's line", ex.Message);
+        Assert.DoesNotContain("appending", ex.Message);
     }
 
     // S2.19: a corrupt log refuses every update on the host, checked before anything else is touched.
