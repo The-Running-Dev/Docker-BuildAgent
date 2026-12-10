@@ -9,7 +9,7 @@ namespace Update;
 /// <summary>
 /// Parses the `update` command surface (contract § Global tool):
 /// <c>update &lt;container&gt; [--image &lt;reference&gt;] [--health-timeout &lt;duration&gt;] [--no-restore] [--notify &lt;url&gt;]</c>
-/// and <c>update --clear-lock &lt;container&gt;</c>. Hand-rolled rather than built on a CLI-parsing package: the
+/// <c>update --clear-lock &lt;container&gt;</c> and <c>update --recover &lt;container&gt;</c>. Hand-rolled rather than built on a CLI-parsing package: the
 /// grammar is five flags and a positional argument, and a hand-rolled parser is both simpler and easier to test
 /// than adjusting to a prerelease library's API from memory.
 /// </summary>
@@ -23,6 +23,8 @@ public abstract record UpdateCommand
         string? NotifyUrl) : UpdateCommand;
 
     public sealed record ClearLock(string ContainerName) : UpdateCommand;
+
+    public sealed record Recover(string ContainerName) : UpdateCommand;
 
     private UpdateCommand()
     {
@@ -50,6 +52,7 @@ public static class UpdateCommandLine
         var restoreOnFailure = true;
         string? notifyUrl = null;
         var clearLock = false;
+        var recover = false;
 
         for (var i = 0; i < args.Count; i++)
         {
@@ -58,6 +61,9 @@ public static class UpdateCommandLine
             {
                 case "--clear-lock":
                     clearLock = true;
+                    break;
+                case "--recover":
+                    recover = true;
                     break;
                 case "--image":
                     imageReference = RequireValue(args, ref i, arg);
@@ -109,15 +115,35 @@ public static class UpdateCommandLine
             throw new UpdateCommandLineException("A container name is required.");
         }
 
+        var otherOptions = imageReference != null || notifyUrl != null || !restoreOnFailure ||
+            healthTimeout != DefaultHealthTimeout;
+
+        if (clearLock && recover)
+        {
+            throw new UpdateCommandLineException("--clear-lock and --recover are separate actions; give one of them.");
+        }
+
         if (clearLock)
         {
-            if (imageReference != null || notifyUrl != null || !restoreOnFailure || healthTimeout != DefaultHealthTimeout)
+            if (otherOptions)
             {
                 throw new UpdateCommandLineException(
                     "--clear-lock takes no other action (contract § Global tool) and accepts no other option.");
             }
 
             return new UpdateCommand.ClearLock(containerName);
+        }
+
+        if (recover)
+        {
+            if (otherOptions)
+            {
+                // It always rolls back and never pulls, so an image, a timeout or a restore choice has no meaning.
+                throw new UpdateCommandLineException(
+                    "--recover only returns the prior container (contract § Global tool) and accepts no other option.");
+            }
+
+            return new UpdateCommand.Recover(containerName);
         }
 
         return new UpdateCommand.Run(containerName, imageReference, healthTimeout, restoreOnFailure, notifyUrl);
@@ -171,7 +197,7 @@ public static class UpdateExitCode
 {
     public static int ForOutcome(UpdateOutcome outcome) => outcome switch
     {
-        UpdateOutcome.Succeeded or UpdateOutcome.AlreadyCurrent => 0,
+        UpdateOutcome.Succeeded or UpdateOutcome.AlreadyCurrent or UpdateOutcome.Recovered => 0,
         UpdateOutcome.RestoredAfterUnhealthy => 10,
         UpdateOutcome.UnhealthyNotRestored => 11,
         UpdateOutcome.RestoreFailed => 12,

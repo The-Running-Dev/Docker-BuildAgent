@@ -79,6 +79,7 @@ In GitHub Actions, the repository's own action installs the tool and runs this c
 build-agent update <container> [--image <reference>] [--health-timeout <duration>]
                                [--no-restore] [--notify <url>]
 build-agent update --clear-lock <container>
+build-agent update --recover <container>
 ```
 
 | Option | Meaning |
@@ -89,6 +90,7 @@ build-agent update --clear-lock <container>
 | `--no-restore` | Leave the replacement in place if it is unhealthy instead of restoring the original. It does not apply when the replacement cannot be created: the original is always restored then. |
 | `--notify <url>` | After the outcome is logged, post a notification for it to this webhook. A notification that fails, times out (10 seconds) or has no URL prints a warning without the URL and never changes the exit status. A refused update has no outcome and sends none. |
 | `--clear-lock` | Remove the update lock for `<container>` and do nothing else. It accepts no other option. |
+| `--recover` | Finish the restore of an interrupted update of `<container>`: put the original back under its name and start it. It accepts no other option. See [Recovering an interrupted update](#recovering-an-interrupted-update). |
 
 If the image already matches the running container, the tool reports success and changes nothing.
 
@@ -179,8 +181,34 @@ the prior container, not the log.
 The update log is a file, `updates.jsonl`, under `%LOCALAPPDATA%\Docker-BuildAgent` on Windows and
 under `$XDG_STATE_HOME/docker-buildagent` (default `~/.local/state/docker-buildagent`) elsewhere.
 A start entry with no outcome, or a prior container left over from an earlier update, makes the
-next update refuse (exit 22) until you remove it. A log line that cannot be parsed also refuses
+next update refuse (exit 22) until `--recover` clears it. A log line that cannot be parsed also refuses
 every update on the host, with exit 22, until it is corrected.
+
+### Recovering an interrupted update
+
+An update killed after it stopped the container (a dropped connection, a rebooted host) leaves the
+original stopped under a `buildagent-prior-…` name, perhaps a replacement under the container's
+name, and a start entry with no outcome. The next update refuses with exit 22 and names
+`build-agent update --recover <container>` as the action that clears it.
+
+`--recover` always rolls back. It refuses with exit 21 while any lock for the container exists,
+whether or not its deadline has passed; release a dead update's lock with `--clear-lock` first.
+Then it takes the lock and:
+
+- if the prior container is present, removes any replacement holding the container's name,
+  renames the prior container back and starts it;
+- if there is no prior container but the log has a start entry with no outcome (the update was
+  interrupted before the rename), starts the container as it stands.
+
+It writes `recovered` as the outcome of each open start entry for the container, releases the
+lock and exits 0. With no prior container and no open start entry it changes nothing, takes no
+lock, says there was nothing to recover and exits 0. When the original cannot be returned (the
+rename or the start fails, or there is no container left to start) it leaves standing whatever
+stands, names what it found, writes nothing to the log so it can be run again, and exits 12.
+
+It never completes an update forward: it pulls no image, never starts the replacement and never
+records success. It does not touch volumes, mounts or the data they hold, and it leaves the
+`buildagent-prior` image tag as it is.
 
 ## Exit statuses
 
@@ -189,10 +217,10 @@ The statuses of `build-agent update`; those of `build-agent build` are under
 
 | Status | Meaning |
 |---|---|
-| 0 | Updated, or already on the requested image. |
+| 0 | Updated, or already on the requested image. With `--recover`: the original runs under its name again, or there was nothing to recover. |
 | 10 | The replacement was unhealthy and the original was restored. |
 | 11 | The replacement was unhealthy and was left in place (`--no-restore`). |
-| 12 | The replacement was unhealthy and the original could not be restored. |
+| 12 | The replacement was unhealthy and the original could not be restored. With `--recover`: the original could not be returned. |
 | 20 | Refused: the container does not exist, or its shape is not supported. |
 | 21 | Refused: a lock is held. |
 | 22 | Refused: leftovers from an earlier update are present, or the update log has a line that cannot be parsed. |

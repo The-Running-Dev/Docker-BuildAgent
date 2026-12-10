@@ -7,6 +7,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Update;
@@ -79,6 +80,44 @@ public sealed class UpdateLogStore
         stream.Flush(true);
     }
 
+    /// <summary>Completes an open record (design/30-slices.md § S16): appends a copy of the latest line for
+    /// <paramref name="updateId"/> with <c>completedAt</c>, <c>outcome</c> and <c>failureCode</c> set, so the later
+    /// line wins and the record is no longer open. Every other field is carried over as the line holds it, so a
+    /// record written at another schema version keeps what it says. Flushed and fsync'd like <see cref="Append"/>;
+    /// throws when no line holds that update, or when the line cannot be read or written.</summary>
+    public void AppendOutcome(Guid updateId, UpdateOutcome outcome, DateTimeOffset completedAt, string? failureCode)
+    {
+        JsonObject? latest = null;
+        foreach (var line in File.ReadAllLines(Path))
+        {
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
+            if (JsonNode.Parse(line) is JsonObject node &&
+                node["updateId"]?.GetValue<string>() is { } id &&
+                Guid.TryParse(id, out var parsed) && parsed == updateId)
+            {
+                latest = node;
+            }
+        }
+
+        if (latest == null)
+        {
+            throw new InvalidOperationException($"The update log at '{Path}' holds no line for update {updateId}.");
+        }
+
+        latest["completedAt"] = JsonSerializer.SerializeToNode(completedAt, SerializerOptions);
+        latest["outcome"] = JsonSerializer.SerializeToNode(outcome, SerializerOptions);
+        latest["failureCode"] = failureCode;
+
+        var bytes = new UTF8Encoding(false).GetBytes(latest.ToJsonString() + "\n");
+        using var stream = new FileStream(Path, FileMode.Append, FileAccess.Write, FileShare.Read);
+        stream.Write(bytes, 0, bytes.Length);
+        stream.Flush(true);
+    }
+
     /// <summary>Reads every line, folding repeated <c>updateId</c>s to their latest line, without ever binding
     /// the full record type — a record at an unknown schema version is still read for the three fields residue
     /// detection needs (contract § Update log migration note).</summary>
@@ -109,6 +148,27 @@ public sealed class UpdateLogStore
         }
 
         return UpdateLogState.Ok(latestByUpdateId.Values.ToList());
+    }
+
+    /// <summary>The latest line for <paramref name="updateId"/> bound as an <see cref="UpdateRecord"/>, or null
+    /// when the log holds no line for it.</summary>
+    public UpdateRecord? ReadRecord(Guid updateId)
+    {
+        if (!File.Exists(Path))
+        {
+            return null;
+        }
+
+        UpdateRecord? latest = null;
+        foreach (var line in File.ReadAllLines(Path))
+        {
+            if (!string.IsNullOrWhiteSpace(line) && TryReadSummary(line)?.UpdateId == updateId)
+            {
+                latest = JsonSerializer.Deserialize<UpdateRecord>(line, SerializerOptions);
+            }
+        }
+
+        return latest;
     }
 
     private static LogRecordSummary? TryReadSummary(string line)

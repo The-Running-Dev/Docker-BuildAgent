@@ -77,6 +77,47 @@ public sealed class UpdateCommandLineTests
             () => UpdateCommandLine.Parse(new[] { "--clear-lock", "web", "--image", "web:2.0" }));
     }
 
+    // S16: --recover takes just the container name, in either order.
+    [Theory]
+    [InlineData("--recover", "web")]
+    [InlineData("web", "--recover")]
+    public void Parse_Recover_TakesJustTheContainerName(string first, string second)
+    {
+        var command = Assert.IsType<UpdateCommand.Recover>(UpdateCommandLine.Parse(new[] { first, second }));
+        Assert.Equal("web", command.ContainerName);
+    }
+
+    [Theory]
+    [InlineData("--image", "web:2.0")]
+    [InlineData("--health-timeout", "45s")]
+    [InlineData("--notify", "https://example/hook")]
+    public void Parse_RecoverWithAnotherOption_Throws(string option, string value)
+    {
+        var ex = Assert.Throws<UpdateCommandLineException>(
+            () => UpdateCommandLine.Parse(new[] { "--recover", "web", option, value }));
+        Assert.Contains("--recover", ex.Message);
+    }
+
+    [Fact]
+    public void Parse_RecoverWithNoRestore_Throws()
+    {
+        Assert.Throws<UpdateCommandLineException>(() => UpdateCommandLine.Parse(new[] { "--recover", "web", "--no-restore" }));
+    }
+
+    [Fact]
+    public void Parse_RecoverAndClearLockTogether_Throws()
+    {
+        var ex = Assert.Throws<UpdateCommandLineException>(
+            () => UpdateCommandLine.Parse(new[] { "--recover", "--clear-lock", "web" }));
+        Assert.Contains("--clear-lock and --recover", ex.Message);
+    }
+
+    [Fact]
+    public void Parse_RecoverWithoutContainerName_Throws()
+    {
+        Assert.Throws<UpdateCommandLineException>(() => UpdateCommandLine.Parse(new[] { "--recover" }));
+    }
+
     [Fact]
     public void Parse_UnrecognizedOption_Throws()
     {
@@ -108,6 +149,7 @@ public sealed class UpdateCommandLineTests
     [InlineData(UpdateOutcome.UnhealthyNotRestored, 11)]
     [InlineData(UpdateOutcome.RestoreFailed, 12)]
     [InlineData(UpdateOutcome.Refused, 1)]
+    [InlineData(UpdateOutcome.Recovered, 0)]
     public void ForOutcome_MatchesExitStatusTable(UpdateOutcome outcome, int expected)
     {
         Assert.Equal(expected, UpdateExitCode.ForOutcome(outcome));

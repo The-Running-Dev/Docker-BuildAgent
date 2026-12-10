@@ -60,6 +60,54 @@ public sealed class RoundTripProbeTests : IAsyncLifetime
         await Run("volume", "rm", "--force", $"{_prefix}-vol");
         await Run("network", "rm", $"{_prefix}-net");
         await Run("network", "rm", $"{_prefix}-net2");
+        await Run("rm", "--force", $"{_prefix}-rec");
+        await Run("rm", "--force", UpdateNaming.PriorContainerName($"{_prefix}-rec"));
+        await Run("rm", "--force", UpdateNaming.LockContainerName($"{_prefix}-rec"));
+    }
+
+    // S16.12: S16.1 against a live daemon — a replacement holds the target's name, the prior container is stopped
+    // under its prior name and the log has an open record; recovery returns the prior container, running, under
+    // the target's name, and completes the record.
+    [Fact]
+    public async Task Recover_ReturnsThePriorContainer_AgainstALiveDaemon()
+    {
+        if (!DaemonAvailable) return;
+
+        var name = $"{_prefix}-rec";
+        var priorName = UpdateNaming.PriorContainerName(name);
+        var created = await Run("create", "--name", priorName, Image, "sleep", "300");
+        Assert.True(created.ExitCode == 0, created.Stderr);
+        var priorId = created.Stdout.Trim();
+        var replacement = await Run("run", "-d", "--name", name, Image, "sleep", "300");
+        Assert.True(replacement.ExitCode == 0, replacement.Stderr);
+
+        var logPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"updates-{Guid.NewGuid():N}.jsonl");
+        try
+        {
+            var log = new UpdateLogStore(logPath);
+            var updateId = Guid.NewGuid();
+            log.Append(new UpdateRecord(1, updateId, name, DateTimeOffset.UtcNow, "sha256:unknown", Image,
+                new UpdateOptions(TimeSpan.FromSeconds(30), true), null, null, null));
+            var updater = new Updater(_runtime, log, new SystemUpdateClock(), UpdaterIdentity.Current());
+
+            var result = await updater.RecoverAsync(name);
+
+            Assert.True(result.Outcome == UpdateOutcome.Recovered, result.Report);
+            var recovered = await _runtime.InspectAsync(name);
+            Assert.NotNull(recovered);
+            Assert.Equal(priorId, recovered!.Id);
+            Assert.True(recovered.Running);
+            Assert.Null(await _runtime.InspectAsync(priorName));
+            Assert.Null(await _runtime.InspectAsync(UpdateNaming.LockContainerName(name)));
+            Assert.Equal(UpdateOutcome.Recovered, log.ReadRecord(updateId)!.Outcome);
+        }
+        finally
+        {
+            if (System.IO.File.Exists(logPath))
+            {
+                System.IO.File.Delete(logPath);
+            }
+        }
     }
 
     [Fact]

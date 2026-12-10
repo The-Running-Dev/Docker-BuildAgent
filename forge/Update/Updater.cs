@@ -361,6 +361,195 @@ public sealed class Updater
         return updateLock;
     }
 
+    /// <summary>Finishes the restore of an interrupted update (design/30-slices.md § S16; contract § Global tool,
+    /// <c>--recover</c>). Refuses while any lock exists for the target, past its deadline or not (I31, I32). With
+    /// no prior container and no open record it changes nothing and takes no lock. Otherwise it takes the lock,
+    /// returns the prior container to the target's name by rename and starts it — removing a replacement that
+    /// holds the name first — or, when there is no prior container, starts the target as it stands; then writes
+    /// <see cref="UpdateOutcome.Recovered"/> as every open record's outcome for the target and releases the lock.
+    /// It always rolls back: it pulls no image, never starts a replacement, never writes
+    /// <see cref="UpdateOutcome.Succeeded"/>, and touches no volume or mount (I43). When the prior container cannot
+    /// be returned it leaves standing what stands, writes nothing, and reports
+    /// <see cref="UpdateOutcome.RestoreFailed"/>, so the residue stays visible for another attempt.</summary>
+    public async Task<RecoveryResult> RecoverAsync(string containerName)
+    {
+        var logState = _log.ReadState();
+        if (logState.IsCorrupt)
+        {
+            throw CorruptLogException(containerName, logState.CorruptLineNumber!.Value);
+        }
+
+        var lockName = UpdateNaming.LockContainerName(containerName);
+        var existingLock = await _runtime.InspectAsync(lockName);
+        if (existingLock != null)
+        {
+            throw BuildLockHeldException(containerName, existingLock);
+        }
+
+        var priorName = UpdateNaming.PriorContainerName(containerName);
+        var prior = await _runtime.InspectAsync(priorName);
+        var openRecords = OpenRecordsFor(logState, containerName);
+        if (prior == null && openRecords.Count == 0)
+        {
+            return new RecoveryResult(null,
+                $"Nothing to recover for '{containerName}': no prior container '{priorName}' and no open update in the update log.");
+        }
+
+        var target = await _runtime.InspectAsync(containerName);
+
+        // The lock's image must already be local so taking it pulls nothing (I33): the prior container's, else
+        // the target's. With neither there is no container to start, and nothing this command could change.
+        var lockImageId = prior?.ImageId ?? target?.ImageId;
+        if (lockImageId == null)
+        {
+            return new RecoveryResult(UpdateOutcome.RestoreFailed,
+                $"The update log has an open update of '{containerName}' ({DescribeRecords(openRecords)}), but neither " +
+                $"'{containerName}' nor its prior container '{priorName}' exists; there is no container to start.");
+        }
+
+        var now = _clock.UtcNow;
+        var updateId = Guid.NewGuid();
+        var lockLabels = new Dictionary<string, string>
+        {
+            [UpdateNaming.LabelRole] = UpdateNaming.RoleLock,
+            [UpdateNaming.LabelContainer] = containerName,
+            [UpdateNaming.LabelUpdateId] = updateId.ToString(),
+            [UpdateNaming.LabelOwnerHost] = _identity.OwnerHost,
+            [UpdateNaming.LabelOwnerPid] = _identity.OwnerProcessId.ToString(CultureInfo.InvariantCulture),
+            [UpdateNaming.LabelCreatedAt] = now.ToString("O", CultureInfo.InvariantCulture),
+            [UpdateNaming.LabelDeadline] = (now + LockStopGrace + LockDeadlineMargin).ToString("O", CultureInfo.InvariantCulture),
+        };
+
+        try
+        {
+            await _runtime.CreateMarkerAsync(lockName, lockImageId, lockLabels);
+        }
+        catch (DockerRuntimeException)
+        {
+            var raced = await _runtime.InspectAsync(lockName);
+            if (raced != null)
+            {
+                throw BuildLockHeldException(containerName, raced);
+            }
+
+            throw;
+        }
+
+        try
+        {
+            return await RecoverUnderLockAsync(containerName, priorName);
+        }
+        finally
+        {
+            await TryRemoveContainerAsync(lockName);
+        }
+    }
+
+    private async Task<RecoveryResult> RecoverUnderLockAsync(string containerName, string priorName)
+    {
+        // What was read before the lock existed may have changed since; only a reading under the lock counts.
+        var logState = _log.ReadState();
+        if (logState.IsCorrupt)
+        {
+            throw CorruptLogException(containerName, logState.CorruptLineNumber!.Value);
+        }
+
+        var openRecords = OpenRecordsFor(logState, containerName);
+        var prior = await _runtime.InspectAsync(priorName);
+        var target = await _runtime.InspectAsync(containerName);
+
+        string done;
+        if (prior != null)
+        {
+            var replaced = target != null;
+
+            // originalId is empty: the container under the target's name, if any, is the replacement — the prior
+            // container is the original — so it is removed, never restarted.
+            var failure = await AttemptRestoreAsync(containerName, priorName, originalId: string.Empty);
+            if (failure != null)
+            {
+                return new RecoveryResult(UpdateOutcome.RestoreFailed,
+                    $"{failure}. Found: {DescribeFound(containerName, priorName, prior, target, openRecords)}.");
+            }
+
+            done = replaced
+                ? $"Removed the replacement '{containerName}', renamed the prior container '{priorName}' to '{containerName}' and started it."
+                : $"Renamed the prior container '{priorName}' to '{containerName}' and started it.";
+        }
+        else if (openRecords.Count == 0)
+        {
+            // The prior container was there before the lock and is gone under it: whoever removed it finished the
+            // recovery, and there is nothing left to complete.
+            return new RecoveryResult(null,
+                $"Nothing to recover for '{containerName}': no prior container '{priorName}' and no open update in the update log.");
+        }
+        else if (target != null)
+        {
+            // Interrupted before the rename: the target still holds its own name and is started as it stands.
+            try
+            {
+                await _runtime.StartAsync(containerName);
+            }
+            catch (DockerRuntimeException ex)
+            {
+                return new RecoveryResult(UpdateOutcome.RestoreFailed,
+                    $"'{containerName}' could not be started: {ex.Message}. " +
+                    $"Found: {DescribeFound(containerName, priorName, prior, target, openRecords)}.");
+            }
+
+            done = $"Started '{containerName}' as it stands; the interrupted update had not renamed it.";
+        }
+        else
+        {
+            return new RecoveryResult(UpdateOutcome.RestoreFailed,
+                $"There is no container to start. Found: {DescribeFound(containerName, priorName, prior, target, openRecords)}.");
+        }
+
+        var completedAt = _clock.UtcNow;
+        var unwritten = new List<string>();
+        foreach (var record in openRecords)
+        {
+            try
+            {
+                _log.AppendOutcome(record.UpdateId, UpdateOutcome.Recovered, completedAt, null);
+            }
+            catch (Exception ex)
+            {
+                unwritten.Add($"update {record.UpdateId}: {ex.Message}");
+            }
+        }
+
+        var report = $"Recovered '{containerName}'. {done}";
+        if (openRecords.Count > 0 && unwritten.Count == 0)
+        {
+            report += $" Wrote Recovered as the outcome of {DescribeRecords(openRecords)} in the update log.";
+        }
+
+        if (unwritten.Count > 0)
+        {
+            report += $" The outcome could not be written to the update log at '{_log.Path}' ({string.Join("; ", unwritten)}); " +
+                $"the next update of '{containerName}' refuses on the open record until 'update --recover {containerName}' is run again.";
+        }
+
+        return new RecoveryResult(UpdateOutcome.Recovered, report);
+    }
+
+    private static IReadOnlyList<LogRecordSummary> OpenRecordsFor(UpdateLogState state, string containerName) =>
+        state.OpenRecords.Where(r => r.ContainerName == containerName).ToList();
+
+    private static string DescribeRecords(IReadOnlyList<LogRecordSummary> records) =>
+        string.Join(", ", records.Select(r => $"update {r.UpdateId}"));
+
+    private static string DescribeFound(string containerName, string priorName, ContainerInspection? prior,
+        ContainerInspection? target, IReadOnlyList<LogRecordSummary> openRecords)
+    {
+        string Describe(string name, ContainerInspection? c) =>
+            c == null ? $"no '{name}'" : $"'{name}' ({(c.Running ? "running" : "stopped")}, image {c.ImageId})";
+
+        var records = openRecords.Count == 0 ? "no open update in the log" : $"open {DescribeRecords(openRecords)}";
+        return $"{Describe(containerName, target)}, {Describe(priorName, prior)}, {records}";
+    }
+
     private enum HealthWaitOutcome
     {
         Healthy,
@@ -604,8 +793,8 @@ public sealed class Updater
         if (priorInspection != null)
         {
             throw new UpdateException(UpdateErrorCode.ResiduePresent, containerName,
-                $"A prior container '{priorName}' from an earlier update of '{containerName}' is still present; " +
-                $"remove it with 'docker rm {priorName}' (after confirming it is not needed to restore) before updating again.");
+                $"A prior container '{priorName}' from an earlier, interrupted update of '{containerName}' is still present. " +
+                $"Run 'update --recover {containerName}' to clear it: it returns the prior container to '{containerName}'.");
         }
 
         var logState = _log.ReadState();
@@ -619,9 +808,8 @@ public sealed class Updater
         {
             throw new UpdateException(UpdateErrorCode.ResiduePresent, containerName,
                 $"An update of '{containerName}' (update {open.UpdateId}) has a start entry in the update log " +
-                $"at '{_log.Path}' with no outcome; after confirming the target's actual state, clear it by " +
-                $"removing that update's line from the log (or appending a completing outcome line for update " +
-                $"{open.UpdateId}) before updating again.");
+                $"at '{_log.Path}' with no outcome. Run 'update --recover {containerName}' to clear it: it starts " +
+                $"'{containerName}' as it stands and records the update as recovered.");
         }
     }
 

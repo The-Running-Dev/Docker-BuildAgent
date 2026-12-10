@@ -109,6 +109,7 @@ public sealed class FakeDockerRuntime : IDockerRuntime
 
     public Task<string> ResolveImageIdAsync(string imageReference)
     {
+        ThrowIfFaulted("resolve", imageReference);
         lock (_gate)
         {
             if (!_imageReferences.TryGetValue(imageReference, out var imageId))

@@ -130,6 +130,7 @@ public sealed class WebhookUpdateNotifier : IUpdateNotifier
             UpdateOutcome.RestoredAfterUnhealthy => "Update failed, prior container restored",
             UpdateOutcome.UnhealthyNotRestored => "Update failed, replacement left in place",
             UpdateOutcome.RestoreFailed => "Update failed, restore failed",
+            UpdateOutcome.Recovered => "Interrupted update recovered",
             _ => "Update failed",
         };
 

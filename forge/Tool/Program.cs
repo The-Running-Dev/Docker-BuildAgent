@@ -47,6 +47,9 @@ switch (command)
     case UpdateCommand.ClearLock clearLock:
         return await RunClearLockAsync(runtime, clearLock.ContainerName);
 
+    case UpdateCommand.Recover recover:
+        return await RunRecoverAsync(runtime, log, recover.ContainerName);
+
     case UpdateCommand.Run run:
         return await RunUpdateAsync(runtime, log, run);
 
@@ -59,6 +62,7 @@ static void WriteUsage()
     Console.Error.WriteLine("Usage: build-agent build <type> [--<parameter> <value>]...");
     Console.Error.WriteLine("       build-agent update <container> [--image <reference>] [--health-timeout <duration>] [--no-restore] [--notify <url>]");
     Console.Error.WriteLine("       build-agent update --clear-lock <container>");
+    Console.Error.WriteLine("       build-agent update --recover <container>");
 }
 
 // design/20-contract.md § Global tool: runs the versioned image matching this tool's own version (I27) and exits
@@ -114,6 +118,38 @@ static async Task<int> RunClearLockAsync(IDockerRuntime runtime, string containe
         return 0;
     }
     catch (Exception ex) when (ex is DockerRuntimeException or System.ComponentModel.Win32Exception)
+    {
+        Console.Error.WriteLine(ex.Message);
+        return 1;
+    }
+}
+
+// design/20-contract.md § Global tool, --recover: 0 when the prior container runs under the target's name again or
+// there was nothing to recover, 21 while a lock is held, 12 when the prior container cannot be returned, 1 otherwise.
+static async Task<int> RunRecoverAsync(IDockerRuntime runtime, UpdateLogStore log, string containerName)
+{
+    var updater = new Updater(runtime, log, new SystemUpdateClock(), UpdaterIdentity.Current());
+
+    try
+    {
+        var result = await updater.RecoverAsync(containerName);
+        if (result.Outcome == UpdateOutcome.RestoreFailed)
+        {
+            Console.Error.WriteLine(result.Report);
+        }
+        else
+        {
+            Console.WriteLine(result.Report);
+        }
+
+        return result.Outcome is { } outcome ? UpdateExitCode.ForOutcome(outcome) : 0;
+    }
+    catch (UpdateException ex)
+    {
+        Console.Error.WriteLine(ex.Message);
+        return ex.Code == UpdateErrorCode.LockHeld ? UpdateExitCode.ForError(ex.Code) : 1;
+    }
+    catch (Exception ex)
     {
         Console.Error.WriteLine(ex.Message);
         return 1;
