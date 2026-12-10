@@ -507,9 +507,10 @@ Today's `TemplatesDir` resolution is the explicit value when it exists as a dire
 otherwise that same value resolved under the root directory. The search for
 `<templates>/Dockerfile.<appType>`, taken when no Dockerfile exists at the configured path,
 then tries four directories in order: the resolved `TemplatesDir`, `<root>/.github/templates`,
-`<root>/templates` and `/nuke/templates`. The `TemplateLocation` manifest derives the
-resolution steps and the by-app-type lookup, not the three fallback directories; that gap is
-recorded in `design/90-decisions.md` under `## Open`.
+`<root>/templates` and `/nuke/templates`. The `TemplateLocation` manifest derives six items
+in this order: `ExplicitTemplatesDirectory`, `RootRelativeTemplatesDirectory`,
+`TemplateDockerfileByAppType`, then the three fallback directories `GitHubTemplatesDirectory`,
+`ProjectTemplatesDirectory` and `ContainerTemplatesDirectory` (2026-12-11 decision on #88).
 
 ### Build parameters
 
