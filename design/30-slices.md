@@ -83,10 +83,11 @@ on the tool's identity: the package is `BuildAgent.Tool` on nuget.org, the comma
 and the module goes to the PowerShell Gallery. The tool's `ToolCommand` manifest items are no longer
 blocked; no slice derives them yet.
 
-**The `node-template` flow's route to Config (U-5).** In-process, a tool subcommand, and a
-JSON-emitting invocation are three different public surfaces. Until one is chosen, no slice can land
-the single-validator invariant across the language boundary, and S6 deliberately omits that
-criterion.
+**The `node-template` flow's route to Config and the parameters outside the manifest (U-5,
+U-15).** Resolved by the 2026-12-10 decisions: `node-template` becomes a Forge build type with a
+`NodeTemplateParams` class, and `ChangeLogSource` and `ChangeLogFile` move to `ForgeParams`, so no
+build setting is declared outside a `*Params` class. Unblocked; no slice lands them yet. S6's
+omitted single-validator criterion and the docs check's recorded findings wait on that slice.
 
 **Resume safety, claim atomicity, the `latest` move and the Updater's notifier (U-6, U-7, U-9,
 U-8).** Resolved by the 2026-10-03 decisions: the claim records each artifact's identity and a
@@ -100,15 +101,11 @@ four: `SinkArtifactMismatch` in `forge/Release`, the `refs/release-claims/` ref 
 unreproduced settings: beyond anonymous volumes and legacy container links, the update refuses
 every setting the replacement does not carry over, and carries the logging configuration over.
 
-**The wrapper's and NUKE's own parameters on the surface (U-15).** The build wrapper's
-parameters and the `ChangeLogSource` and `ChangeLogFile` fields are documented but derived into no manifest item, so
-no slice can protect them or clear the docs check's recorded findings until U-15 is decided.
 
-**Recovering prior-container residue.** The contract's tool surface has `update --clear-lock` and no
-command that returns a prior container left behind by an interrupted update. An operator can
-therefore clear the lock but has no supplied way to complete the restore, and S5's criteria for it
-are withdrawn. This needs a contract amendment before a slice can land it — it is a gap in the
-contract rather than an open question already recorded in it.
+**Recovering prior-container residue.** Resolved by the 2026-12-10 decision on recovering residue: the contract adds
+`build-agent update --recover <container>`, which always rolls back to the prior container and refuses
+while any lock exists. Unblocked; no slice lands it yet, and S5's withdrawn criteria for it return
+with that slice.
 
 ---
 
