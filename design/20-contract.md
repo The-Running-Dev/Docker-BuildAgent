@@ -352,7 +352,7 @@ Semantics the declaration cannot carry:
   Its data is `/var/lib/docker`, a volume the caller mounts. `/usr/local/bin/start-dockerd`
   and `/usr/local/bin/stop-dockerd` are protected names: images that set their own
   `ENTRYPOINT` call them. The entrypoint runs `stop-dockerd` after the command exits.
-- `/workspace` is the mount point and the working directory. It is a manifest item.
+- `/workspace/` is the mount point and the working directory. It is a manifest item.
 - `EXPOSE 3000` and the `HEALTHCHECK` belong to the documentation server this image
   can run. They are not the health check the Updater waits on — that is the *target*
   container's own declared check.
