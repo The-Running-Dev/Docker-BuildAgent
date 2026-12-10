@@ -62,8 +62,15 @@ const config: Config = {
       }),
     }),
   ],
+  // The two flags v4: true turned on up to Docusaurus 3.9. From 3.10 the shortcut also turns on the
+  // Rspack-based "faster" build, which needs the @docusaurus/faster package the template does not
+  // install, and turns off MDX 1 compatibility, which fails on the HTML comment markers that
+  // scripts/sync-site-home.ps1 and `build forge --change-log-source releases` write into the pages.
   future: {
-    v4: true,
+    v4: {
+      removeLegacyPostBuildHeadAttribute: true,
+      useCssCascadeLayers: true,
+    },
   },
   i18n: {
     defaultLocale: 'en',
