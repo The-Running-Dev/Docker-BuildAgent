@@ -166,7 +166,7 @@ jobs:
           fetch-depth: 0
 
       - name: Docker CI
-        uses: The-Running-Dev/Docker-BuildAgent@v2.4.0
+        uses: The-Running-Dev/Docker-BuildAgent@v2.6.0
         with:
           type: docker
           args: --image-tag my-app
@@ -309,7 +309,7 @@ jobs:
           fetch-depth: 0
 
       - name: Regenerate Changelog
-        uses: The-Running-Dev/Docker-BuildAgent@v2.4.0
+        uses: The-Running-Dev/Docker-BuildAgent@v2.6.0
         with:
           type: forge
           args: --change-log-source releases --change-log-file docs/CHANGELOG.md

@@ -92,7 +92,7 @@ dotnet tool install --global BuildAgent.Tool
 build-agent build docker --image-tag my-app
 ```
 
-The tool is published from release 2.0.0 on; until then, pack it from a checkout as [Global Tool](https://build-agent.subzerodev.com/docs/update-tool) shows. Set `BUILD_AGENT_IMAGE` to run another image, such as one you built locally.
+Run `dotnet tool update --global BuildAgent.Tool` to move to a newer release; the tool and the image it runs move together. Set `BUILD_AGENT_IMAGE` to run another image, such as one you built locally. See [Global Tool](https://build-agent.subzerodev.com/docs/update-tool).
 
 ## Use it in GitHub Actions
 
@@ -100,7 +100,7 @@ The repository is also a GitHub Action. Used at a release tag, it installs the g
 
 ```yaml
       - name: Docker CI
-        uses: The-Running-Dev/Docker-BuildAgent@v2.4.0
+        uses: The-Running-Dev/Docker-BuildAgent@v2.6.0
         with:
           type: docker
           args: --image-tag my-app

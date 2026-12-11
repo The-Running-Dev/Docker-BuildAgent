@@ -20,16 +20,26 @@ The tool is the .NET global tool `BuildAgent.Tool`, and its command is `build-ag
 dotnet tool install --global BuildAgent.Tool
 ```
 
-The tool is on nuget.org from 2.0.0 on. To run a checkout's own build instead, pack it:
+To move to the latest release later:
+
+```bash
+dotnet tool update --global BuildAgent.Tool
+```
+
+Each release of the tool runs the image of the same version, so updating the tool also moves your
+builds to the newer image.
+
+To try a checkout's own build of the tool instead, pack it with a version and install it from the
+folder it was packed to:
 
 ```bash
 dotnet pack forge/Tool -c Release -p:ReleaseVersion=0.0.0-local -o artifacts/tool
-dotnet tool install --global BuildAgent.Tool --add-source artifacts/tool --version 0.0.0-local
+dotnet tool update --global BuildAgent.Tool --add-source artifacts/tool --version 0.0.0-local
 ```
 
 Packing without `ReleaseVersion` fails: a release stamps the tool's version, and the tool never
-supplies its own.
-:::
+supplies its own. No image is tagged `0.0.0-local`, so set `BUILD_AGENT_IMAGE` to the image to run
+with such a build (see [Running a build](#running-a-build)).
 
 ## Running a build
 
