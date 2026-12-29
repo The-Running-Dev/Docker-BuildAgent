@@ -18,7 +18,7 @@ runs:
 
     # Publish test results inline in GitHub
     - name: Publish Test Results
-      uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
+      uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13 # v3.3.3
       if: always()
       with:
         name: 'Test Results'
@@ -28,7 +28,7 @@ runs:
 
     # Generate and display coverage report inline
     - name: Generate Coverage Report
-      uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
+      uses: danielpalme/ReportGenerator-GitHub-Action@9535cb1281eb2ecd399e00e357c7edeaab0403a7 # 5.6.4
       with:
         reports: './test-results/**/coverage.cobertura.xml'
         targetdir: './coverage-report'
